@@ -15,13 +15,13 @@ cooling" its own way. Everything else takes one key.
 
 ## Options
 
-|                    | Library each consumer calls | Proxy Mezze writes                                   | CLIProxyAPI hub                                       |
+|                    | Library each consumer calls | Proxy Mezze writes                                | CLIProxyAPI hub                                       |
 | ------------------ | --------------------------- | ------------------------------------------------- | ----------------------------------------------------- |
 | Consumers change   | every one, per language     | none: `ANTHROPIC_BASE_URL` + a client key         | none: same                                            |
-| Raw keys live      | in every consumer's env     | Mezze's secrets store                                | the hub's config only                                 |
-| Other machines     | copy keys there             | Mezze over the tailnet                               | hub over the tailnet                                  |
+| Raw keys live      | in every consumer's env     | Mezze's secrets store                             | the hub's config only                                 |
+| Other machines     | copy keys there             | Mezze over the tailnet                            | hub over the tailnet                                  |
 | Rotation, cooldown | re-implemented per consumer | ours to write and keep                            | `fill-first` or round-robin, cooldown on 429, retries |
-| Mezze UI              | new                         | new                                               | upstream already lists hub accounts (Usage > Limits)  |
+| Mezze UI           | new                         | new                                               | upstream already lists hub accounts (Usage > Limits)  |
 | Moving parts       | none                        | an HTTP proxy with SSE pass-through in the server | one Go binary as a service                            |
 
 A library is what exists today, three times over. A proxy makes every consumer work unchanged,
