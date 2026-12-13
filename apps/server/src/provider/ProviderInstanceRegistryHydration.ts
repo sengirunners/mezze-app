@@ -31,6 +31,7 @@ import * as ProviderHostLive from "./ProviderHostLive.ts";
 import type * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import type * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as ServerConfig from "../config.ts";
+import * as ZmSafeOutputs from "../zm/automations/safeOutputs.ts";
 import type * as PortScanner from "../preview/PortScanner.ts";
 
 type ProviderInstanceRegistryHydrationEnv =
@@ -210,6 +211,8 @@ export const layer: Layer.Layer<
       Layer.provide(providerHostLayer),
       Layer.provide(Layer.succeed(HostProcess.Environment, hostEnvironment)),
       Layer.provide(SecretResolver.layer),
+      // zm automations (ZM-SEAMS.md): a scheduled run's zm session starts with its safe-outputs.
+      Layer.provide(ZmSafeOutputs.layerZmSafeOutputs),
     );
 
     return layerSettingsWatcher(settingsChanges, initialSettings).pipe(

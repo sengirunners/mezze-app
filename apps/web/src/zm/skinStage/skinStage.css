@@ -1,0 +1,490 @@
+[data-z3-skin="banner"] {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: calc(100% - 16px);
+  height: 104px;
+  flex-shrink: 0;
+  margin: 0 8px 6px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  padding: 10px 12px 0 10px;
+  overflow: hidden;
+  border-radius: 10px;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.18);
+}
+
+[data-z3-skin="banner"]:focus-visible {
+  box-shadow:
+    inset 0 0 0 1px rgb(0 0 0 / 0.18),
+    0 0 0 2px var(--ring);
+}
+
+[data-z3-skin="scene"] {
+  position: absolute;
+  inset: 0;
+  background-size: 100% 100%;
+}
+
+[data-z3-skin="sprite-slot"],
+[data-z3-skin="text"] {
+  position: relative;
+}
+
+[data-z3-skin="sprite-slot"] {
+  flex-shrink: 0;
+  filter: drop-shadow(1px 2px 0 rgb(0 0 0 / 0.25));
+}
+
+[data-z3-skin="text"] {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+[data-z3-skin="title"] {
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 1.05;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+[data-z3-skin="saying"] {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 11.5px;
+  line-height: 1.25;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+[data-z3-skin="sprite"] {
+  display: block;
+  overflow: hidden;
+}
+
+[data-z3-skin="sprite"] > svg {
+  display: block;
+  animation: z3-skin-sprite var(--z3-sprite-ms) steps(var(--z3-sprite-frames))
+    var(--z3-sprite-loops);
+}
+
+@keyframes z3-skin-sprite {
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+[data-z3-skin="confetti"] {
+  position: fixed;
+  z-index: 9999;
+  pointer-events: none;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1;
+  animation: z3-skin-burst 950ms cubic-bezier(0.15, 0.7, 0.3, 1) forwards;
+}
+
+@keyframes z3-skin-burst {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.3);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--rot))
+      scale(1.1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-z3-skin="sprite"] > svg {
+    animation: none;
+  }
+
+  /* Still ends (not display: none), so animationend unmounts the burst. */
+  [data-z3-skin="confetti"] {
+    visibility: hidden;
+    animation-duration: 1ms;
+  }
+}
+
+[data-z3-skin="march"] {
+  position: absolute;
+  right: 10px;
+  bottom: 6px;
+  display: flex;
+  gap: 6px;
+  animation: z3-skin-march-in 1600ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+@keyframes z3-skin-march-in {
+  from {
+    transform: translateX(-180px);
+  }
+}
+
+[data-z3-skin="panel"] {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 60px;
+  flex-shrink: 0;
+  margin: 8px 8px 4px;
+  padding: 0 12px 0 10px;
+  overflow: hidden;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.18);
+}
+
+[data-z3-skin="panel"] [data-z3-skin="title"] {
+  font-size: 14px;
+}
+
+[data-z3-skin="intro"] {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 14px;
+  overflow: hidden;
+  cursor: pointer;
+  outline: none;
+  text-align: center;
+  animation: z3-skin-intro var(--z3-moment-ms) ease-in-out forwards;
+}
+
+@keyframes z3-skin-intro {
+  0% {
+    opacity: 0;
+  }
+  8%,
+  86% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+[data-z3-skin="intro-scene"],
+[data-z3-skin="intro-emblem"] {
+  position: absolute;
+  inset: 0;
+}
+
+[data-z3-skin="intro-scene"] {
+  background-size: cover;
+  background-position: left bottom;
+  filter: saturate(1.15);
+}
+
+[data-z3-skin="intro-emblem"] {
+  background-position: center 38%;
+  background-size: min(70vmin, 640px);
+  background-repeat: no-repeat;
+  opacity: 0.35;
+  animation: z3-skin-emblem var(--z3-moment-ms) ease-out both;
+}
+
+@keyframes z3-skin-emblem {
+  from {
+    transform: scale(1.4) rotate(-8deg);
+  }
+  to {
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+[data-z3-skin="intro-hero"],
+[data-z3-skin="intro-title"],
+[data-z3-skin="intro-oath"] {
+  position: relative;
+}
+
+[data-z3-skin="intro-hero"] {
+  filter: drop-shadow(6px 8px 0 rgb(0 0 0 / 0.3));
+  animation: z3-skin-slam 700ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+
+[data-z3-skin="intro-title"] {
+  max-width: 90vw;
+  font-size: clamp(36px, 7vw, 84px) !important;
+  line-height: 1;
+  animation: z3-skin-slam 700ms 180ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+
+[data-z3-skin="intro-oath"] {
+  max-width: min(90vw, 720px);
+  font-size: clamp(16px, 2.2vw, 24px);
+  animation: z3-skin-rise 600ms 520ms ease-out both;
+}
+
+@keyframes z3-skin-slam {
+  from {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+
+@keyframes z3-skin-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+[data-z3-skin="marchers"] {
+  position: fixed;
+  left: 0;
+  bottom: 18px;
+  display: flex;
+  gap: 18px;
+  pointer-events: none;
+  filter: drop-shadow(3px 4px 0 rgb(0 0 0 / 0.25));
+  animation: z3-skin-cross var(--z3-moment-ms) linear forwards;
+}
+
+@keyframes z3-skin-cross {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(100vw);
+  }
+}
+
+[data-z3-skin="parade"] {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 9997;
+  height: 140px;
+  pointer-events: none;
+}
+
+[data-z3-skin="parade-cheer"] {
+  position: absolute;
+  left: 50%;
+  bottom: 96px;
+  padding: 6px 16px;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 0.72);
+  font-size: 22px !important;
+  white-space: nowrap;
+  animation: z3-skin-cheer 4200ms ease-out forwards;
+}
+
+@keyframes z3-skin-cheer {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.6) rotate(-4deg);
+  }
+  10% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1.08) rotate(2deg);
+  }
+  16%,
+  82% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1) rotate(-1deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-50%) scale(1) rotate(-1deg);
+  }
+}
+
+html[data-z3-skin-play] {
+  cursor: var(--z3-skin-cursor), auto;
+}
+
+html[data-z3-skin-play] :is(button, a, [role="button"], [role="tab"], [role="menuitem"], label) {
+  cursor: var(--z3-skin-pointer), pointer;
+}
+
+html[data-z3-skin-play] [role="region"][aria-label="Conversation"] {
+  background-image: var(--z3-skin-watermark);
+  background-repeat: no-repeat;
+  background-position: center 42%;
+  background-size: min(46vmin, 420px);
+}
+
+[data-skin-banner="chicago"] [data-z3-skin="march"] {
+  bottom: 19px;
+}
+
+[data-z3-skin="work"] {
+  display: inline-block;
+  flex-shrink: 0;
+  align-self: center;
+}
+
+[data-z3-skin="building"] {
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+[data-z3-skin="building"][data-offline] {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
+/* After the march rule above, so it wins at equal specificity. */
+@media (prefers-reduced-motion: reduce) {
+  [data-z3-skin="march"] {
+    animation: none;
+  }
+}
+
+/* The rank strip under the poster. */
+[data-z3-skin="rank"] {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex-shrink: 0;
+  margin: -2px 10px 8px;
+  cursor: default;
+}
+
+[data-z3-skin="rank-head"] {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+[data-z3-skin="rank-title"] {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow: none;
+}
+
+/* The poster's title colours are for its scene; on the sidebar the skin's accent reads. */
+[data-z3-skin="rank"] [data-z3-skin="rank-title"] {
+  color: color-mix(in srgb, var(--z3m-accent, var(--primary)) 75%, var(--foreground));
+}
+
+[data-z3-skin="rank-points"] {
+  margin-left: auto;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-z3-skin="rank-gain"] {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  color: color-mix(in srgb, var(--z3m-ok, var(--primary)) 75%, var(--foreground));
+  font-size: 12px;
+  font-weight: 800;
+  pointer-events: none;
+  animation: z3-skin-rank-gain 2400ms ease-out forwards;
+}
+
+@keyframes z3-skin-rank-gain {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.8);
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(0) scale(1.15);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+
+[data-z3-skin="rank-bar"] {
+  display: block;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--foreground) 10%, transparent);
+}
+
+[data-z3-skin="rank-bar"] > span {
+  display: block;
+  width: calc(var(--z3-rank-progress) * 100%);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--z3m-accent, var(--primary));
+}
+
+[data-z3-skin="rank-note"] {
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-size: 10.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Still ends, so the gain unmounts. */
+  [data-z3-skin="rank-gain"] {
+    animation-duration: 1ms;
+  }
+}
+
+/* Beside the GitHub account chip. */
+[data-z3-skin="rank-badge"] {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+  color: color-mix(in srgb, var(--z3m-accent, var(--primary)) 75%, var(--foreground));
+  font-size: 12px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-z3-skin="rank-badge-place"] {
+  color: var(--muted-foreground);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+/* This week's medal line takes the medal's metal. */
+[data-z3-skin="rank-note"][data-z3-medal="0"] {
+  color: color-mix(in srgb, #b0703a 75%, var(--foreground));
+}
+
+[data-z3-skin="rank-note"][data-z3-medal="1"] {
+  color: color-mix(in srgb, #8a95a5 70%, var(--foreground));
+}
+
+[data-z3-skin="rank-note"][data-z3-medal="2"] {
+  color: color-mix(in srgb, #c9a227 80%, var(--foreground));
+  font-weight: 700;
+}
+
+[data-z3-skin="leaderboard"] [data-z3-you] {
+  font-weight: 700;
+}

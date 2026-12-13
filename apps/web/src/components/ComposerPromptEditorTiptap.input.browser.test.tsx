@@ -16,7 +16,7 @@ import { type ServerProviderSkill } from "@t3tools/contracts";
 import type { Editor } from "@tiptap/core";
 import { closeHistory } from "@tiptap/pm/history";
 import { TextSelection } from "@tiptap/pm/state";
-import { createElement, createRef, useEffect, useState } from "react";
+import { Activity, createElement, createRef, useEffect, useState } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
@@ -835,6 +835,22 @@ describe("composer context undo lifetime", () => {
     await composer.undo();
     expect(composer.draft()).toEqual({ value: "Externally updated", files: [] });
   });
+});
+
+// Tiptap's useEditor destroys an editor whose effects have not run a tick after it was created.
+// A hidden first render never runs them (docked Settings suspending on reload hid the thread's
+// composer this way), so the reveal mounted its effects with a destroyed editor and the page
+// crashed reading view.dom (zm-hzbz).
+it("replaces an editor Tiptap destroyed while the composer rendered hidden", async () => {
+  using _timers = fakeTimers();
+  const ui = composer("hello");
+  await using screen = await render(<Activity mode="hidden">{ui}</Activity>);
+  // The destroy useEditor scheduled when the hidden render created the editor.
+  vi.runOnlyPendingTimers();
+  await screen.rerender(<Activity mode="visible">{ui}</Activity>);
+  const editor = editorIn(screen.container);
+  expect(editor.isDestroyed).toBe(false);
+  expect(serializeEditorDoc(editor.state.doc).value).toBe("hello");
 });
 
 describe("an Arabic line", () => {

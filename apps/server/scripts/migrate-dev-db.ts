@@ -22,6 +22,7 @@ import { rebuildMessageSearch } from "../src/orchestration-v2/messageSearchIndex
 import { runMigrations } from "../src/persistence/Migrations.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import { forgetZmThreadState } from "@t3tools/zm-client/devSeed";
 
 export class MigrateDevDbNotInWorktreeError extends Schema.TaggedError<MigrateDevDbNotInWorktreeError>()(
   "MigrateDevDbNotInWorktreeError",
@@ -750,6 +751,7 @@ export const runMigrateDevDb = Effect.fn("runMigrateDevDb")(function* (
     return { executedMigrations: executed, pruned: result };
   }).pipe(Effect.ensuring(removeDatabaseFiles(snapshotPath)));
   yield* fs.chmod(databasePath, 0o600);
+  yield* forgetZmThreadState(baseDir);
 
   yield* Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;

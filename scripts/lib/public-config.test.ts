@@ -2,9 +2,13 @@
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { loadRepoEnv } from "./public-config.ts";
+
+vi.mock("@t3tools/zm-brand/hosted", () => ({
+  withoutT3HostedServices: <Env>(env: Env) => env,
+}));
 
 const temporaryDirectories: string[] = [];
 

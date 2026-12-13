@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 
 import { parseRateTable, priceUsage } from "../../usage/usagePricing.ts";
 import { claudeUsageFormat, parseClaudeLine } from "./claudeUsage.ts";
+import { initialZmClaudeScanState } from "../../zm/usage/claudeAgent.ts";
 
 function claudeLine(overrides: {
   messageId: string;
@@ -102,7 +103,8 @@ describe("Claude advisor iterations", () => {
       },
     },
   };
-  const parse = (turn: unknown) => claudeUsageFormat.parseLine(JSON.stringify(turn), undefined);
+  const parse = (turn: unknown) =>
+    claudeUsageFormat.parseLine(JSON.stringify(turn), initialZmClaudeScanState());
 
   it("reports the advisor model's tokens as their own record beside the unchanged executor record", () => {
     const executor = {
@@ -119,6 +121,8 @@ describe("Claude advisor iterations", () => {
       },
       reportedCostUsd: null,
       speed: "standard",
+      agentRole: "main",
+      cacheWriteCause: "start",
       dedupeKey: "msg_1:req_1",
     };
     const expected = [
@@ -139,7 +143,9 @@ describe("Claude advisor iterations", () => {
     ];
 
     expect(parse(advisorTurn)).toEqual(expected);
-    expect(claudeUsageFormat.parseProjected(advisorTurn, undefined)).toEqual(expected);
+    expect(claudeUsageFormat.parseProjected(advisorTurn, initialZmClaudeScanState())).toEqual(
+      expected,
+    );
   });
 });
 

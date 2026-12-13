@@ -1,0 +1,5 @@
+# Intentional matches of the generic public-tree scan (src/public-scan.ts). One per line:
+#   <path, glob or dir/**> <rule or *>  # why
+# A line that matches nothing fails the scan, so this list only shrinks.
+apps/server/src/zm/keyGroups/** secret  # made-up provider keys the key pool tests plant
+apps/server/src/zm/automations/sharing.test.ts secret  # made-up credentials the share tests prove never leave the home

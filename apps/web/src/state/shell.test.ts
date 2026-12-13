@@ -16,6 +16,7 @@ import {
   allEnvironmentShellsBootstrappedAtom,
   createAllEnvironmentProjectSnapshotsReadyAtom,
   environmentShell,
+  expectsPrimaryEnvironment,
 } from "./shell";
 
 const LOCAL = EnvironmentId.make("local");
@@ -123,6 +124,23 @@ describe("project snapshot readiness", () => {
     expect(registry.get(ready)).toBe(true);
     registry.dispose();
   });
+});
+
+it("expects a primary environment only on desktops with the local environment enabled", () => {
+  const desktop = (enabled: boolean) => {
+    const getLocalEnvironmentEnabled = vi.fn(() => enabled);
+    vi.stubGlobal("window", { desktopBridge: { getLocalEnvironmentEnabled } });
+    try {
+      const expected = [expectsPrimaryEnvironment(), expectsPrimaryEnvironment()];
+      // A sync IPC per read froze the renderer when atoms re-ran it hundreds of times a second.
+      expect(getLocalEnvironmentEnabled).toHaveBeenCalledTimes(1);
+      return expected;
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  };
+  expect(desktop(true)).toEqual([true, true]);
+  expect(desktop(false)).toEqual([false, false]);
 });
 
 describe("all environment shells bootstrapped", () => {

@@ -8,6 +8,7 @@ import assetLinks from "../web/public/.well-known/assetlinks.json";
 vi.mock("../../scripts/lib/public-config.ts", () => ({
   loadRepoEnv: () => ({ APP_VARIANT: process.env.APP_VARIANT }),
 }));
+vi.mock("../../packages/zm-brand/src/mobile.ts", () => ({ applyZ3MobileConfig: () => {} }));
 
 afterEach(() => {
   vi.unstubAllEnvs();

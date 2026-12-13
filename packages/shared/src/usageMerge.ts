@@ -8,6 +8,13 @@ import {
   type UsageSummary,
   type UsageTokenTotals,
 } from "@t3tools/contracts";
+import {
+  EMPTY_CLAUDE_COST_SHAPE,
+  ZmClaudeCostShapeMerge,
+  ZmTopSessionsMerge,
+  type ClaudeCostShape,
+  type TopSession,
+} from "./zm/usageCostShape.ts";
 
 export interface EnvironmentUsage {
   readonly environmentId: EnvironmentId;
@@ -103,6 +110,8 @@ export interface MergedUsage {
   readonly costQuality: CostQuality;
   readonly categoryCost: CategoryCost;
   readonly speedCost: SpeedCost;
+  readonly claudeShape: ClaudeCostShape;
+  readonly topSessions: readonly TopSession[];
   readonly duplicateSources: readonly string[];
   readonly contributingEnvironments: readonly EnvironmentId[];
   readonly contractMismatches: readonly UsageContractMismatch[];
@@ -251,6 +260,7 @@ function ownedContribution(
   sourceKey: (fingerprint: UsageSourceFingerprint) => string,
 ): {
   readonly buckets: readonly UsageBucket[];
+  readonly zmTopSessions: NonNullable<UsageSummary["topSessions"]>;
   readonly sessionsByProvider: ReadonlyMap<UsageProviderKind, number>;
 } {
   const ownedProviders = new Set<UsageProviderKind>();
@@ -281,6 +291,12 @@ function ownedContribution(
           ? ownedProviders.has(bucket.provider)
           : ownedSources.has(`${bucket.provider}\u0000${bucket.sourcePath}`)),
     ),
+    zmTopSessions:
+      environment.summary.topSessions?.filter((session) =>
+        session.sourcePath === undefined
+          ? ownedProviders.has(session.provider)
+          : ownedSources.has(`${session.provider}\u0000${session.sourcePath}`),
+      ) ?? [],
     sessionsByProvider,
   };
 }
@@ -321,6 +337,8 @@ const EMPTY_MERGED: MergedUsage = {
   },
   categoryCost: { input: 0, cacheRead: 0, cacheWrite: 0, output: 0, unsplit: 0 },
   speedCost: { standard: 0, fast: 0, ultrafast: 0, premium: 0 },
+  claudeShape: EMPTY_CLAUDE_COST_SHAPE,
+  topSessions: [],
   duplicateSources: [],
   contributingEnvironments: [],
   contractMismatches: [],
@@ -376,6 +394,8 @@ export function mergeUsage(
   let unpricedRecords = 0;
   const categoryCost = { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 };
   const speedCost = { fast: 0, ultrafast: 0, premium: 0 };
+  const zmClaudeShape = new ZmClaudeCostShapeMerge();
+  const zmTopSessionsMerge = new ZmTopSessionsMerge();
 
   const providerAccumulator = new Map<
     UsageProviderKind,
@@ -414,7 +434,7 @@ export function mergeUsage(
   const contributingEnvironments: EnvironmentId[] = [];
 
   for (const environment of current) {
-    const { buckets, sessionsByProvider } = ownedContribution(
+    const { buckets, zmTopSessions, sessionsByProvider } = ownedContribution(
       environment,
       ownerScanByFingerprint,
       supplementalBucketsByEnvironment.get(environment.environmentId) ?? new Set(),
@@ -422,6 +442,7 @@ export function mergeUsage(
       sourceKey,
     );
     if (buckets.length > 0) contributingEnvironments.push(environment.environmentId);
+    zmTopSessionsMerge.add(zmTopSessions);
 
     for (const [providerKind, providerSessions] of sessionsByProvider) {
       sessions += providerSessions;
@@ -458,6 +479,7 @@ export function mergeUsage(
       speedCost.fast += bucket.fastCostUsd ?? 0;
       speedCost.ultrafast += bucket.ultrafastCostUsd ?? 0;
       speedCost.premium += bucket.speedPremiumUsd ?? 0;
+      zmClaudeShape.add(bucket);
 
       const provider = providerAccumulator.get(bucket.provider) ?? {
         costUsd: 0,
@@ -617,6 +639,8 @@ export function mergeUsage(
       ...speedCost,
       standard: Math.max(0, costUsd - speedCost.fast - speedCost.ultrafast),
     },
+    claudeShape: zmClaudeShape.finish(),
+    topSessions: zmTopSessionsMerge.finish(),
     duplicateSources: duplicates,
     contributingEnvironments,
     contractMismatches,

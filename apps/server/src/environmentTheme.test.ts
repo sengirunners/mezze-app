@@ -25,6 +25,7 @@ const NIGHTFALL_THEME: EnvironmentThemeFile = {
   appearance: "dark",
   canvas: "#1a1b26",
   accent: "#7aa2f7",
+  tokens: { radius: "0.25rem", fontMono: '"JetBrains Mono", monospace' },
 };
 
 const SHARED_THEME: EnvironmentThemeFile = {
@@ -168,12 +169,16 @@ describe("environment theme", () => {
         "ocean.json": encodeThemeFile(SHARED_THEME),
         "dark.json": encodeThemeFile(SHARED_THEME),
         "notes.txt": "not a theme",
+        "bad-token.json":
+          '{ "name": "T", "appearance": "dark", "canvas": "#000000", "accent": "#7aa2f7", "tokens": { "radius": "0} body {" } }',
       },
       Effect.gen(function* () {
+        const themes = yield* currentThemes;
         assert.deepEqual(
-          (yield* currentThemes).map((theme) => theme.id),
+          themes.map((theme) => theme.id),
           ["nightfall", "notepad"],
         );
+        assert.deepEqual(themes[0]?.tokens, NIGHTFALL_THEME.tokens);
       }),
     ),
   );

@@ -6,6 +6,17 @@ import {
   CODEX_ADDITIONAL_CONTEXT_VALUE_MAX_BYTES,
 } from "./CodexDeveloperInstructions.ts";
 
+// Z3: Codex takes the owner-question rule as an orchestration section.
+describe("Codex orchestration context", () => {
+  it("routes owner questions through decision_ask", () => {
+    const orchestration = Object.entries(buildCodexAdditionalContext({ model: "gpt-6.1-sol" }))
+      .filter(([key]) => key.startsWith("t3_code_orchestration_"))
+      .map(([, entry]) => entry.value)
+      .join("\n");
+    NodeAssert.ok(orchestration.includes("goes through `decision_ask`"));
+  });
+});
+
 describe("buildCodexAdditionalContext", () => {
   describe.each([
     { model: "custom-model", modelName: "Custom 🦊 Model", reasoningEffort: "xhigh" },

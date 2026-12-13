@@ -348,6 +348,18 @@ import * as AgentSessionScanner from "./project/AgentSessionScanner.ts";
 import * as AgentSessionImporter from "./project/AgentSessionImporter.ts";
 import * as UsageLimitSources from "./usage/UsageLimitSources.ts";
 import { requestUrl } from "./requestUrl.ts";
+import { makeZmWsHandlers } from "@t3tools/zm-client/server";
+import { make as makeZmReportJudge } from "./zm/reportJudge.ts";
+import { makeZmAutomationWsHandlers } from "./zm/automations/wsHandlers.ts";
+import { makeZmUsageWsHandlers } from "./zm/usage/wsHandlers.ts";
+import { makeZmCompactionWsHandlers } from "./zm/compactionBudget/wsHandlers.ts";
+import { makeZmKeyGroupWsHandlers } from "./zm/keyGroups/wsHandlers.ts";
+import { makeZmIssueAttachmentWsHandlers } from "./zm/issueAttachments/wsHandlers.ts";
+import { makeZmCodexAccountWsHandlers } from "./zm/codexAccounts/wsHandlers.ts";
+import { makeZmLaneWsHandlers } from "./zm/lanes/wsHandlers.ts";
+import { makeZmSessionWsHandlers } from "./zm/sessions/wsHandlers.ts";
+import { makeZmDoorWsHandlers } from "./zm/door/wsHandlers.ts";
+import { makeZmKeptWorktreeWsHandlers } from "./zm/keptWorktrees/wsHandlers.ts";
 
 const CONFIG_DISCOVERY_TIMEOUT = Duration.seconds(5);
 const isProviderUploadFeedbackError = Schema.is(ProviderUploadFeedbackError);
@@ -1224,11 +1236,15 @@ type SplitWsRpc = Extract<
 >;
 const isSplitWsRpc = (rpc: ServerWsRpc): rpc is SplitWsRpc =>
   SPLIT_WS_RPC_PREFIXES.some((prefix) => rpc._tag.startsWith(`${prefix}.`));
-const isOtherWsRpc = (rpc: ServerWsRpc): rpc is Exclude<ServerWsRpc, SplitWsRpc> =>
-  !isSplitWsRpc(rpc);
+// Z3 (ZM-SEAMS.md): the fork's `zm.*` RPCs, about a hundred, register as a third group.
+type ZmWsRpc = Extract<ServerWsRpc, { readonly _tag: `zm.${string}` }>;
+const isZmWsRpc = (rpc: ServerWsRpc): rpc is ZmWsRpc => rpc._tag.startsWith("zm.");
+const isOtherWsRpc = (rpc: ServerWsRpc): rpc is Exclude<ServerWsRpc, SplitWsRpc | ZmWsRpc> =>
+  !isSplitWsRpc(rpc) && !isZmWsRpc(rpc);
 const serverWsRpcs = Array.from(ServerWsRpcGroup.requests.values());
 const SplitWsRpcGroup = RpcGroup.make(...serverWsRpcs.filter(isSplitWsRpc));
 const OtherWsRpcGroup = RpcGroup.make(...serverWsRpcs.filter(isOtherWsRpc));
+const ZmWsRpcGroup = RpcGroup.make(...serverWsRpcs.filter(isZmWsRpc));
 function toAuthAccessStreamEvent(
   change: Exclude<
     PairingGrantStore.BootstrapCredentialChange | SessionStore.SessionCredentialChange,
@@ -2030,6 +2046,7 @@ export const layerWsRpc = (
         | FileSystem.FileSystem
         | ServerConfig.ServerConfig
         | ServerSettings.ServerSettingsService
+        | ProviderRegistry.ProviderRegistry
         | DocumentText.DocumentText
       >();
       const applicationEvents = yield* OrchestrationEventStore.OrchestrationEventStore;
@@ -2697,6 +2714,26 @@ export const layerWsRpc = (
       );
 
       const handlers = ServerWsRpcGroup.of({
+        ...(yield* makeZmWsHandlers({
+          home: config.baseDir,
+          judgeReport: yield* makeZmReportJudge(),
+          scopes: currentSession.scopes,
+          host: {
+            platform: yield* HostProcess.Platform,
+            uid: yield* HostProcess.UserId,
+            homeDirectory: yield* HostProcess.HomeDirectory,
+          },
+        })),
+        ...(yield* makeZmAutomationWsHandlers()),
+        ...(yield* makeZmUsageWsHandlers()),
+        ...(yield* makeZmCompactionWsHandlers()),
+        ...(yield* makeZmKeyGroupWsHandlers()),
+        ...(yield* makeZmLaneWsHandlers()),
+        ...(yield* makeZmSessionWsHandlers()),
+        ...(yield* makeZmIssueAttachmentWsHandlers()),
+        ...(yield* makeZmCodexAccountWsHandlers()),
+        ...(yield* makeZmDoorWsHandlers()),
+        ...(yield* makeZmKeptWorktreeWsHandlers()),
         [WS_METHODS.issuesList]: (input) => issues.list(input),
         [WS_METHODS.issuesSummaries]: (input) => issues.summaries(input),
         [WS_METHODS.issuesDetail]: (input) => issues.detail(input),
@@ -4744,11 +4781,15 @@ export const layerWsRpc = (
           ),
       });
       const splitHandlers: Pick<typeof handlers, SplitWsRpc["_tag"]> = handlers;
-      const otherHandlers: Pick<typeof handlers, Exclude<ServerWsRpc, SplitWsRpc>["_tag"]> =
-        handlers;
-      return Context.merge(
+      const otherHandlers: Pick<
+        typeof handlers,
+        Exclude<ServerWsRpc, SplitWsRpc | ZmWsRpc>["_tag"]
+      > = handlers;
+      const zmHandlers: Pick<typeof handlers, ZmWsRpc["_tag"]> = handlers;
+      return Context.mergeAll(
         yield* SplitWsRpcGroup.toHandlers(splitHandlers),
         yield* OtherWsRpcGroup.toHandlers(otherHandlers),
+        yield* ZmWsRpcGroup.toHandlers(zmHandlers),
       );
     }),
   );

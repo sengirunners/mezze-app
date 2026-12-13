@@ -89,6 +89,7 @@ import {
   providerAuthLabel,
 } from "./providerStatus";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { ZmCompactionSection } from "../../zm/ZmCompactionSection";
 
 const ENVIRONMENT_VARIABLE_NAME_PATTERN = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
 
@@ -1543,6 +1544,13 @@ export function ProviderInstanceCard({
           {runtimeFields}
         </SettingsSection>
       ) : null}
+
+      <ZmCompactionSection
+        environmentId={environmentId}
+        instanceId={instanceId}
+        driver={instance.driver}
+        config={instance.config}
+      />
 
       <SettingsSection
         title={gt`Environment`}

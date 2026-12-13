@@ -6,6 +6,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as PlatformError from "effect/PlatformError";
+import { vi } from "vite-plus/test";
 
 import type * as Electron from "electron";
 
@@ -14,6 +15,11 @@ import * as DesktopAppIdentity from "./DesktopAppIdentity.ts";
 import * as DesktopAssets from "./DesktopAssets.ts";
 import * as DesktopConfig from "./DesktopConfig.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
+
+vi.mock("@t3tools/zm-brand", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@t3tools/zm-brand")>();
+  return { ...actual, Z3: { ...actual.Z3, baseName: "T3 Code", appDataSubdirectory: "" } };
+});
 
 const defaultEnvironmentInput = {
   dirname: "/repo/apps/desktop/dist-electron",

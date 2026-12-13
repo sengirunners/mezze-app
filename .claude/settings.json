@@ -1,0 +1,25 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(bash packages/zm-fork/src/agent-setup.sh:*)",
+      "Bash(vp i --frozen-lockfile:*)",
+      "Bash(vp run:*)",
+      "Bash(vp test run:*)",
+      "Bash(vp lint:*)",
+      "Bash(vp fmt:*)",
+      "Bash(git status:*)",
+      "Bash(git branch --show-current:*)",
+      "Bash(git rev-parse:*)",
+      "Bash(git worktree list:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(gh pr view:*)",
+      "Bash(gh pr list:*)",
+      "Bash(gh pr checks:*)",
+      "Bash(gh pr diff:*)",
+      "Bash(gh run list:*)",
+      "Bash(gh run view:*)",
+      "Bash(gh issue view:*)"
+    ]
+  }
+}

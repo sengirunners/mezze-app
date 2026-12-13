@@ -15,6 +15,7 @@ import type { ComposerHandleRef } from "../../composerHandleContext";
 export function usePasteToFocusComposer(
   activeThreadId: ThreadId | null,
   composerRef: ComposerHandleRef,
+  composerElement: HTMLElement | null = null,
 ) {
   const pasteAsTextShortcutUntilRef = useRef(0);
   const view = useOwnerWindow();
@@ -31,6 +32,7 @@ export function usePasteToFocusComposer(
     };
     const handler = (event: ClipboardEvent) => {
       if (isCommandPaletteOpen(view) || isInSideChatPane(event.target)) return;
+      if (composerElement?.closest("[inert]")) return;
       if (getTerminalFocusOwner(view.document) !== null) return;
       if (composerRef.current?.isModelPickerOpen()) return;
       const text = pasteTextToFocusComposer(event);
@@ -49,5 +51,5 @@ export function usePasteToFocusComposer(
       view.removeEventListener("keydown", keyHandler, true);
       view.removeEventListener("paste", handler, true);
     };
-  }, [activeThreadId, composerRef, view]);
+  }, [activeThreadId, composerRef, composerElement, view]);
 }

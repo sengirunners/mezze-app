@@ -51,7 +51,7 @@ it.layer(NodeServices.layer)("ClaudeHome", (it) => {
   });
 
   it.effect(
-    "drops the launching Claude session and Electron's run-as-Node flag, and labels processes t3-code unless overridden, without reading settings while turned off",
+    "drops the launching Claude session, its zm identity and Electron's run-as-Node flag, and labels processes t3-code unless overridden, without reading settings while turned off",
     () =>
       Effect.gen(function* () {
         const fileSystem = yield* FileSystem.FileSystem;
@@ -64,6 +64,8 @@ it.layer(NodeServices.layer)("ClaudeHome", (it) => {
           CLAUDE_CODE_MESSAGING_SOCKET: "/tmp/host-claude.sock",
           CLAUDE_EFFORT: "high",
           ELECTRON_RUN_AS_NODE: "1",
+          ZM_AS: "agent-mac/0123abcd",
+          ZM_SESSION: "agent-session",
           KEEP: "1",
         };
         const instance = [

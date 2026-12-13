@@ -1,5 +1,7 @@
 import { HOSTED_APP_CHANNEL } from "~/branding";
 import { isElectron } from "~/env";
+import { PRIVACY_POLICY_URL } from "~/legalLinks";
+import { Z3 } from "@t3tools/zm-brand";
 import { isMacPlatform, isWindowsPlatform, normalizeSearchText } from "~/lib/utils";
 import { STATIC_KEYBINDING_COMMANDS, type KeybindingCommand } from "@t3tools/contracts";
 import type { EnvironmentId } from "@t3tools/contracts";
@@ -362,6 +364,14 @@ const SETTINGS_SEARCH_ITEMS = [
     environmentOnly: true,
   },
   {
+    id: "fallback-available-accounts",
+    title: msg("Switch to an account with usage left"),
+    to: "/settings/threads",
+    scope: "environment-defaults",
+    searchTerms: [msg("automatic account provider out of usage limit new threads")],
+    environmentOnly: true,
+  },
+  {
     id: "default-permissions",
     title: msg("Permissions"),
     to: "/settings/threads",
@@ -618,6 +628,7 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/labs",
     scope: "environment-defaults",
     searchTerms: [msg("beta share guest invite link teammate watch t3 connect tunnel")],
+    cloudOnly: true,
   },
   {
     id: "workflows-beta",
@@ -1850,6 +1861,8 @@ export function filterAvailableSettingsSearchItems(
   return items.filter(
     (item) =>
       (!item.cloudOnly || availability.hasCloudPublicConfig) &&
+      (item.id !== "privacy-policy" || PRIVACY_POLICY_URL !== undefined) &&
+      (item.id !== "mobile-app" || Z3.appStoreUrl !== undefined || Z3.playStoreUrl !== undefined) &&
       (!item.environmentOnly || availability.hasEnvironment) &&
       (!item.providerSettingsOnly || availability.hasProviderSettingsEnvironment) &&
       (!item.localBackendManagementOnly || availability.canManageLocalBackend) &&

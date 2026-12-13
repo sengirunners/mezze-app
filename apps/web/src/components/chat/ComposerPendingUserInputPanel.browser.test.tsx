@@ -43,8 +43,15 @@ function panel(onToggleOption: (questionId: string, optionValue: string) => bool
   );
 }
 
-it.each<{ focus: string; control: ReactNode; toggles: boolean }>([
+it.each<{ focus: string; control: ReactNode; toggles: boolean; zmIssueCovered?: boolean }>([
   { focus: "a page button", control: <button type="button" aria-label="Focused" />, toggles: true },
+  // zm: an issue covering the chat hides the question; a digit must not answer it unseen.
+  {
+    focus: "an issue covering the chat",
+    control: <button type="button" aria-label="Focused" />,
+    toggles: false,
+    zmIssueCovered: true,
+  },
   {
     focus: "a dialog",
     control: (
@@ -56,12 +63,12 @@ it.each<{ focus: string; control: ReactNode; toggles: boolean }>([
   },
 ])(
   "digit shortcut with focus in $focus toggles an option: $toggles",
-  async ({ control, toggles }) => {
+  async ({ control, toggles, zmIssueCovered }) => {
     const onToggleOption = vi.fn(() => true);
     await using screen = await render(
       <>
         {control}
-        {panel(onToggleOption)}
+        <div data-zm-issue-covered={zmIssueCovered}>{panel(onToggleOption)}</div>
       </>,
     );
     await expect.element(screen.getByText("Incremental")).toBeVisible();

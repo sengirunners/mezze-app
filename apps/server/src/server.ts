@@ -10,6 +10,19 @@ import * as StorageCleanup from "./storageCleanup.ts";
 import * as PullRequestSyncReactor from "./orchestration-v2/PullRequestSyncReactor.ts";
 import * as PullRequestWatchReactor from "./orchestration-v2/PullRequestWatchReactor.ts";
 import * as DelegatedTaskQuestionReactor from "./orchestration-v2/DelegatedTaskQuestionReactor.ts";
+import * as ZmAskThreads from "./zm/ZmAskThreads.ts";
+import * as ZmAutomations from "./zm/automations/Automations.ts";
+import * as ZmScheduledTaskHooks from "./zm/automations/ScheduledTaskHooks.ts";
+import * as ZmWebhookOrigin from "./zm/webhookOrigin.ts";
+import * as ZmKeyGroups from "./zm/keyGroups/KeyGroups.ts";
+import * as ZmCodexAccounts from "./zm/codexAccounts/CodexAccounts.ts";
+import * as ZmCloudReach from "./zm/cloudRuns/reach.ts";
+import * as ZmAppMcp from "./zm/appMcp/ZmAppMcp.ts";
+import * as ZmDoor from "./zm/door/Door.ts";
+import * as ZmKeptWorktrees from "./zm/keptWorktrees/KeptWorktrees.ts";
+import * as ZmReportJudgementStore from "./zm/ReportJudgementStore.ts";
+import * as ZmKeyGroupsProxy from "./zm/keyGroups/proxyRoute.ts";
+import * as ZmIssueAttachments from "./zm/issueAttachments/issueAttachments.ts";
 import * as MilestoneHub from "./milestones/MilestoneHub.ts";
 import * as OrchestrationMilestones from "./milestones/OrchestrationMilestones.ts";
 // Effect wraps this raw Node HTTP server after its startup and write-error guards attach.
@@ -685,6 +698,8 @@ const layerTaskFolders = TaskFolders.layer.pipe(
 );
 
 const layerOrchestrationV2Runtime = RuntimeLayer.layerProduction.pipe(
+  Layer.provide(ZmScheduledTaskHooks.layer),
+  Layer.provide(ZmWebhookOrigin.layer),
   Layer.provide(
     WorkflowForge.layer.pipe(
       Layer.provide(layerIssueService),
@@ -775,12 +790,23 @@ const layerServerRestart = Layer.effect(
 );
 
 const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
+  ZmAskThreads.layer,
+  ZmAutomations.layer,
+  ZmKeyGroups.layerLive,
+  ZmCodexAccounts.layer,
+  ZmCloudReach.layer,
+  ZmAppMcp.layer,
+  ZmDoor.layer,
+  ZmReportJudgementStore.layer,
   AgentAwarenessRelay.layer,
   ProviderHostPathWatcher.layer.pipe(Layer.provide(layerDesktopTelemetryReceiver)),
   HeldHooksWaker.layer,
   layerThreadSettlementWorker,
   layerIdleCompactionWorker,
-  StorageCleanup.layer.pipe(Layer.provide(ProjectionStoreV2.layer)),
+  ZmKeptWorktrees.layer.pipe(
+    Layer.provideMerge(StorageCleanup.layer.pipe(Layer.provide(ProjectionStoreV2.layer))),
+    Layer.provide(ProjectionStoreV2.layer),
+  ),
   DatabaseStorage.layer.pipe(
     Layer.provide(ProjectionMaintenance.layer),
     Layer.provide(layerServerRestart),
@@ -991,6 +1017,8 @@ const layerMakeRoutes = Layer.mergeAll(
     GuestHttp.layer,
     LinkThreadHttp.layer,
     DeviceHubProxy.layer,
+    ZmKeyGroupsProxy.layer,
+    ZmIssueAttachments.layer,
     ServerBrowserStream.routeLayer,
     PreviewTunnel.routeLayer,
     ServerHttp.layerStaticAndDevRoute,

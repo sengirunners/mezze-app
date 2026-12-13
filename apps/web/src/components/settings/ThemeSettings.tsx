@@ -9,7 +9,8 @@ import {
   Trash2Icon,
   UploadIcon,
 } from "lucide-react";
-import { useState, type ReactElement } from "react";
+import { useState, type ReactElement, type ReactNode } from "react";
+import { ZM_SKIN_THEMES, zmThemeListed } from "@t3tools/shared/themePalettes";
 import { useEnvironmentThemeDefinitions } from "../../hooks/useEnvironmentTheme";
 import { readThemeHalvesRaw } from "../../hooks/useTheme";
 import { cn } from "../../lib/utils";
@@ -54,6 +55,7 @@ import {
 } from "./ThemePreviewCircles";
 import { ThemeWireframe } from "./ThemeWireframe";
 import { T, useGT, plural, part } from "gt-react";
+import { SkinEnhanceButton, isZmSkinTheme } from "../../zm/SkinEnhanceButton";
 
 const MAINTAINER_THEMES: ReadonlyArray<ThemeDefinition> = [
   T3_CHAT_THEME,
@@ -61,6 +63,7 @@ const MAINTAINER_THEMES: ReadonlyArray<ThemeDefinition> = [
   OCEAN_THEME,
   EMBER_THEME,
   IRIS_THEME,
+  ...ZM_SKIN_THEMES,
 ];
 
 function collectionVariantLabels(themes: ReadonlyArray<ThemeDefinition>): ReadonlyArray<string> {
@@ -112,6 +115,7 @@ function ThemeLibraryCard({
   onDuplicate,
   onDownload,
   onRemove,
+  enhanceControl,
   variantNavigation,
 }: {
   theme: ThemeCardDefinition;
@@ -123,6 +127,7 @@ function ThemeLibraryCard({
   onDuplicate?: () => void;
   onDownload?: () => void;
   onRemove?: () => void;
+  enhanceControl?: ReactNode;
   variantNavigation?: {
     collectionLabel: string;
     options: ReadonlyArray<{
@@ -350,8 +355,9 @@ function ThemeLibraryCard({
                 </button>
               </div>
             </div>
-            {onEdit || onDuplicate || onDownload || onRemove ? (
+            {enhanceControl || onEdit || onDuplicate || onDownload || onRemove ? (
               <div className="flex shrink-0 items-center gap-1">
+                {enhanceControl}
                 {onDuplicate ? (
                   <SharedTooltipTrigger
                     render={
@@ -790,27 +796,34 @@ export function ThemeLibrary({
           theme={standardTheme}
         />
       ))}
-      {MAINTAINER_THEMES.map((maintainerTheme) => {
-        const card = getThemeCardDefinition(maintainerTheme);
-        return (
-          <ThemeLibraryCard
-            activeModes={pickedModesFor(maintainerTheme.id)}
-            isActive={false}
-            key={maintainerTheme.id}
-            onDuplicate={() =>
-              openThemeEditor({
-                editingThemeId: null,
-                seedThemeId: maintainerTheme.id,
-                seedName: gt`${{ label: maintainerTheme.label }} copy`,
-                initialAppearance,
-              })
-            }
-            onUse={() => persistTheme(maintainerTheme.id)}
-            onUseMode={handlePairPick(maintainerTheme.id)}
-            theme={card}
-          />
-        );
-      })}
+      {MAINTAINER_THEMES.filter(zmThemeListed([theme, themeHalves?.light, themeHalves?.dark])).map(
+        (maintainerTheme) => {
+          const card = getThemeCardDefinition(maintainerTheme);
+          return (
+            <ThemeLibraryCard
+              activeModes={pickedModesFor(maintainerTheme.id)}
+              isActive={false}
+              key={maintainerTheme.id}
+              onDuplicate={() =>
+                openThemeEditor({
+                  editingThemeId: null,
+                  seedThemeId: maintainerTheme.id,
+                  seedName: gt`${{ label: maintainerTheme.label }} copy`,
+                  initialAppearance,
+                })
+              }
+              enhanceControl={
+                isZmSkinTheme(maintainerTheme.id) ? (
+                  <SkinEnhanceButton label={maintainerTheme.label} themeId={maintainerTheme.id} />
+                ) : null
+              }
+              onUse={() => persistTheme(maintainerTheme.id)}
+              onUseMode={handlePairPick(maintainerTheme.id)}
+              theme={card}
+            />
+          );
+        },
+      )}
       {environmentThemes
         .filter(
           // Saved themes win id resolution; show only their card to avoid duplicate keys.

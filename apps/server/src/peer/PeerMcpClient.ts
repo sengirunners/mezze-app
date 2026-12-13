@@ -14,6 +14,7 @@ import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpBody from "effect/http/HttpBody";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
@@ -154,21 +155,34 @@ const responseJson = (contentType: string | undefined, text: string) =>
 
 const make = Effect.gen(function* () {
   const links = yield* PeerLinks.PeerLinks;
-  const httpClient = yield* HttpClient.HttpClient;
+  // Only the origin the route check passed may receive the token: a redirect could send it anywhere.
+  const httpClient = HttpClient.transform(yield* HttpClient.HttpClient, (response) =>
+    Effect.provideService(response, FetchHttpClient.RequestInit, { redirect: "manual" }),
+  );
   const environment = yield* ServerEnvironment.ServerEnvironment;
   // One MCP session per peer and address, reused across calls. The peer keeps
   // sessions in memory, so a restart there answers 404 and we start a new one.
   const sessions = yield* Ref.make<ReadonlyMap<string, string>>(new Map());
 
-  const post = (url: string, token: string, body: unknown, headers: Record<string, string>) =>
-    httpClient.execute(
-      HttpClientRequest.post(`${url}/mcp`).pipe(
-        HttpClientRequest.setHeaders({
-          accept: "application/json, text/event-stream",
-          authorization: `Bearer ${token}`,
-          ...headers,
-        }),
-        HttpClientRequest.setBody(HttpBody.text(JSON.stringify(body), "application/json")),
+  const post = (
+    url: string,
+    token: string,
+    body: unknown,
+    headers: Record<string, string>,
+    validate: Effect.Effect<void, PeerLinkError>,
+  ) =>
+    validate.pipe(
+      Effect.andThen(
+        httpClient.execute(
+          HttpClientRequest.post(`${url}/mcp`).pipe(
+            HttpClientRequest.setHeaders({
+              accept: "application/json, text/event-stream",
+              authorization: `Bearer ${token}`,
+              ...headers,
+            }),
+            HttpClientRequest.setBody(HttpBody.text(JSON.stringify(body), "application/json")),
+          ),
+        ),
       ),
     );
 
@@ -193,7 +207,7 @@ const make = Effect.gen(function* () {
 
   const openSession = Effect.fn("PeerMcpClient.openSession")(
     function* (
-      { link, url, token }: PeerLinks.ResolvedPeerLink,
+      { link, url, token, validateRoute: validate }: PeerLinks.ResolvedPeerLink,
       limitHeader: Record<string, string>,
     ) {
       const initialized = yield* post(
@@ -210,6 +224,7 @@ const make = Effect.gen(function* () {
           },
         },
         limitHeader,
+        validate,
       );
       const sessionId = initialized.headers["mcp-session-id"];
       if (initialized.status === 403) return yield* linkedEnvironmentsOffThere;
@@ -231,9 +246,16 @@ const make = Effect.gen(function* () {
         token,
         { jsonrpc: "2.0", method: "notifications/initialized" },
         { ...limitHeader, "mcp-session-id": sessionId, "mcp-protocol-version": PROTOCOL_VERSION },
+        validate,
       );
       if (notified.status >= 500) {
         return yield* new PeerGatewayError({ status: notified.status, toolRequestSent: false });
+      }
+      if (notified.status < 200 || notified.status >= 300) {
+        return yield* new OrchestratorMcpFailure({
+          code: "orchestration_error",
+          message: `The linked environment refused to start an MCP session (HTTP ${notified.status}).`,
+        });
       }
       return sessionId;
     },
@@ -292,6 +314,7 @@ const make = Effect.gen(function* () {
             "mcp-session-id": sessionId,
             "mcp-protocol-version": PROTOCOL_VERSION,
           },
+          resolved.validateRoute,
         );
       const existing = (yield* Ref.get(sessions)).get(sessionKey);
       const sessionId = existing ?? (yield* openSession(resolved, limitHeader));

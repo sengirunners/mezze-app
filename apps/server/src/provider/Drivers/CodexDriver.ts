@@ -516,6 +516,7 @@ export const CodexDriver: ProviderDriver<
       auth,
       orchestrationAdapter,
       textGeneration,
+      structuredTextGeneration: textGeneration.runStructured,
       investigatesCheckout: true,
     } satisfies ProviderInstance;
   }),

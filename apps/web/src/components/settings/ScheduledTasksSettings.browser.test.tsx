@@ -244,9 +244,18 @@ function setupEffortTask() {
   return selection;
 }
 
-async function fillTitleAndPrompt() {
+// Z3 (ZM-SEAMS.md): the prompt and model sit under Advanced, which a saved task opens collapsed.
+async function openAdvanced() {
+  await userEvent.click(page.getByRole("dialog").getByRole("button", { name: /^Advanced/ }));
+}
+
+async function fillTitleAndPrompt(options: { readonly openAdvanced: boolean }) {
   await userEvent.fill(page.getByRole("textbox", { name: "Name" }), "Effort task");
-  await userEvent.fill(page.getByRole("textbox", { name: "Prompt", exact: true }), "Review issues");
+  if (options.openAdvanced) await openAdvanced();
+  await userEvent.fill(
+    page.getByRole("textbox", { name: "Instructions for the agent", exact: true }),
+    "Review issues",
+  );
 }
 
 describe("ScheduledTasksSettings", () => {
@@ -290,7 +299,7 @@ describe("ScheduledTasksSettings", () => {
         await page.getByRole("combobox", { name: "Workspace" }).click();
         await page.getByRole("option", { name: "Use the project checkout" }).click();
       }
-      await fillTitleAndPrompt();
+      await fillTitleAndPrompt({ openAdvanced: editing });
       await page.getByRole("button", { name: "GPT-5.4", exact: true }).click();
       await page.getByRole("option", { name: /GPT-5.4/ }).click();
       await expect.element(page.getByRole("button", { name: "High", exact: true })).toBeVisible();
@@ -307,7 +316,7 @@ describe("ScheduledTasksSettings", () => {
   it("saves a changed effort and drops options when switching models", async () => {
     const selection = setupEffortTask();
     await using screen = await render(<ScheduledTasksSettings taskId={task.id} />);
-    await fillTitleAndPrompt();
+    await fillTitleAndPrompt({ openAdvanced: true });
     await page.getByRole("button", { name: "High", exact: true }).click();
     await page.getByRole("menuitemradio", { name: /^Low/ }).click();
     await expect.element(page.getByRole("button", { name: "Low", exact: true })).toBeVisible();
@@ -326,6 +335,7 @@ describe("ScheduledTasksSettings", () => {
 
     await screen.rerender(<ScheduledTasksSettings />);
     await screen.rerender(<ScheduledTasksSettings taskId={task.id} />);
+    await openAdvanced();
     await page.getByRole("button", { name: "GPT-5.4", exact: true }).click();
     await page.getByRole("option", { name: /Plain model/ }).click();
     expect(page.getByRole("button", { name: "High", exact: true }).query()).toBeNull();

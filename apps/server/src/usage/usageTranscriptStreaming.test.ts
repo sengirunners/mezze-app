@@ -152,7 +152,7 @@ describe("large usage records", () => {
   });
 
   it("keeps usage after large Claude tool input, including fast-mode cost and dedupe metadata", async () => {
-    const result = await scan([claude()], "claude");
+    const result = await scan([{ ...claude(), isSidechain: true, agentId: "a1" }], "claude");
     expect(result.records).toEqual([
       {
         provider: "claude",
@@ -168,6 +168,8 @@ describe("large usage records", () => {
         },
         reportedCostUsd: 0.25,
         speed: "fast",
+        agentRole: "subagent",
+        cacheWriteCause: "start",
         dedupeKey: "m1:r-m1",
       },
     ]);

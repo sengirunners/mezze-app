@@ -38,7 +38,7 @@ export class PeerPairingCodeError extends Schema.TaggedError<PeerPairingCodeErro
 ) {
   override get message(): string {
     return this.reason === "not_allowed"
-      ? "Your session there cannot create pairing codes. Paste a code from there instead."
+      ? "Your session there cannot create pairing codes. Paste a code from there instead. If that machine has no screen, run `t3 pair` on it (with `--base-dir <dir>` if its server was started with one, `--ttl 15m` if you need longer) and paste the token here, not in chat."
       : "Could not get a pairing code from there. Paste a code from there instead.";
   }
 }

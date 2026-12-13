@@ -1,0 +1,27 @@
+# Routine commands any agent may run in this repo without asking: one command
+# prefix per line. packages/zm-fork/src/sync-agent-allowlist.ts renders each platform's
+# allowlist from this list. Edit it here, then run:
+#   node packages/zm-fork/src/sync-agent-allowlist.ts
+# A prefix allows every argument after it, so list only prefixes that cannot
+# write outside the repo's normal flow or run arbitrary programs (no `rg`, whose
+# --pre runs commands; no `git fetch`, whose --upload-pack does too; no
+# `git diff`/`log`, whose --output writes any file).
+bash packages/zm-fork/src/agent-setup.sh
+vp i --frozen-lockfile
+vp run
+vp test run
+vp lint
+vp fmt
+git status
+git branch --show-current
+git rev-parse
+git worktree list
+git add
+git commit
+gh pr view
+gh pr list
+gh pr checks
+gh pr diff
+gh run list
+gh run view
+gh issue view

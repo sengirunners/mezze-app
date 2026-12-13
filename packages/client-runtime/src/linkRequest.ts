@@ -222,9 +222,13 @@ export function rankMachinesByHint<T extends { readonly label: string }>(
 
 /** The machine a card opens on: the one it names, else the hint's best match. */
 export function linkRequestInitialMachine(
-  item: Pick<LinkRequestItem, "environmentId" | "hint">,
+  item: Pick<LinkRequestItem, "environmentId" | "hint" | "url">,
   machines: ReadonlyArray<LinkableMachine>,
-): EnvironmentId | null {
+): EnvironmentId | typeof ANOTHER_ADDRESS | null {
+  if (item.url !== undefined) {
+    const target = linkRequestTarget(item, machines, null);
+    return target.kind === "machine" ? target.environmentId : ANOTHER_ADDRESS;
+  }
   if (item.environmentId !== undefined) return item.environmentId;
   if (item.hint === undefined) return null;
   const [best] = rankMachinesByHint(machines, item.hint);
@@ -253,9 +257,8 @@ export type LinkRequestTarget =
   | { readonly kind: "address" };
 
 /**
- * Anything can answer at an address as any machine, so an address the agent
- * gave is a machine only where this client already reaches that machine. Its
- * pairing code is minted for, and sent to, the client's own addresses alone.
+ * An agent's address may suggest a saved machine, but never receives its
+ * minted code: a machine target carries only the client's own addresses.
  */
 export function linkRequestTarget(
   item: Pick<LinkRequestItem, "environmentId" | "url">,
@@ -269,12 +272,19 @@ export function linkRequestTarget(
     asked === undefined
       ? []
       : machines.filter((machine) => machine.urls.some((url) => originOf(url) === asked));
+  const hostname = item.url === undefined ? undefined : parsedUrl(item.url)?.hostname;
+  const label = hostname?.split(".")[0];
+  const named =
+    label === undefined ? [] : machines.filter((machine) => hintRank(machine.label, label) === 0);
   const chosen =
-    item.url === undefined
-      ? (item.environmentId ?? choice)
+    choice ??
+    (item.url === undefined
+      ? (item.environmentId ?? null)
       : reached !== undefined && others.length === 0
         ? reached.environmentId
-        : ANOTHER_ADDRESS;
+        : named.length === 1
+          ? named[0]!.environmentId
+          : ANOTHER_ADDRESS);
   if (chosen === null) return { kind: "none" };
   if (chosen === ANOTHER_ADDRESS) return { kind: "address" };
   const machine = machines.find((candidate) => candidate.environmentId === chosen);
@@ -285,6 +295,15 @@ export function linkRequestTarget(
     urls: machine?.urls ?? [],
     linked: machine?.linked ?? false,
   };
+}
+
+/** Only an address target inherits the agent's URL; a machine without routes needs user input. */
+export function linkRequestAddress(
+  item: Pick<LinkRequestItem, "url">,
+  target: LinkRequestTarget,
+  typedAddress: string | null,
+): string {
+  return typedAddress ?? (target.kind === "address" ? (item.url ?? "") : "");
 }
 
 /** Whether this client's session on a machine may create pairing codes there. */
@@ -495,6 +514,7 @@ export function linkRequestAnswerInput(
           | { readonly url: string };
         readonly access: AuthMcpClientAccess;
         readonly pairingCode: string;
+        readonly address?: string;
       }
     | { readonly type: "use-existing"; readonly environmentId: EnvironmentId }
     | { readonly type: "decline" },
@@ -509,7 +529,8 @@ export function linkRequestAnswerInput(
     if (url.length === 0) return null;
     return { ...base, answer: { type: "link", urls: [url], access: answer.access, pairingCode } };
   }
-  const [first, ...rest] = target.urls;
+  const [first, ...rest] =
+    target.urls.length > 0 ? target.urls : answer.address?.trim() ? [answer.address.trim()] : [];
   if (first === undefined) return null;
   return {
     ...base,

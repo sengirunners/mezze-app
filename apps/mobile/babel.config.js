@@ -1,3 +1,4 @@
+const { default: z3BrandBabelPlugin } = require("../../packages/zm-brand/src/babel.ts");
 const { precomputeMessages, lowerTaggedTemplates } = require("@generaltranslation/compiler/babel");
 
 module.exports = function (api) {
@@ -6,7 +7,7 @@ module.exports = function (api) {
     // GT's plugins run before the preset's compiler. The first hashes each message at build time,
     // which Hermes is slow to do on a phone. The second turns tagged templates into calls: React
     // Compiler skips a component that holds a tagged template with a value in it.
-    plugins: [precomputeMessages, lowerTaggedTemplates],
+    plugins: [z3BrandBabelPlugin, precomputeMessages, lowerTaggedTemplates],
     presets: [["babel-preset-expo", { unstable_transformImportMeta: true }]],
   };
 };

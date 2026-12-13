@@ -214,6 +214,11 @@ import { ThreadWorktreeRestore } from "../src/workspace/restoreMissingWorktree.t
 import * as TaskFolders from "../src/workspace/TaskFolders.ts";
 import * as WorkspaceEntries from "../src/workspace/WorkspaceEntries.ts";
 import * as WorkspaceFileSystem from "../src/workspace/WorkspaceFileSystem.ts";
+import * as ZmCodexAccounts from "../src/zm/codexAccounts/CodexAccounts.ts";
+import * as ZmDoor from "../src/zm/door/Door.ts";
+import * as ZmKeptWorktrees from "../src/zm/keptWorktrees/KeptWorktrees.ts";
+import * as ZmKeyGroups from "../src/zm/keyGroups/KeyGroups.ts";
+import * as ZmReportJudgementStore from "../src/zm/ReportJudgementStore.ts";
 import * as WorkspaceFolders from "../src/workspace/WorkspaceFolders.ts";
 import * as WorkspacePaths from "../src/workspace/WorkspacePaths.ts";
 import * as Ws from "../src/ws.ts";
@@ -1309,6 +1314,15 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
 
       const layerUnusedServices = Layer.mergeAll(
         Layer.mock(BuiltInDrivers.SourceControlDrivers)({ kinds: [], loaded: () => [] }),
+        // zm: Z3's RPC handlers need these services; this benchmark never calls them.
+        Layer.mock(ZmKeyGroups.KeyGroups)({}),
+        Layer.mock(ZmCodexAccounts.CodexAccounts)({}),
+        Layer.mock(ZmDoor.ZmDoor)({}),
+        Layer.mock(ZmKeptWorktrees.KeptWorktrees)({}),
+        Layer.succeed(ZmReportJudgementStore.ReportJudgementStore)({
+          load: Effect.succeed([]),
+          save: () => Effect.void,
+        }),
         Layer.mock(DocumentText.DocumentText)({}),
         Layer.mock(ServerSecretStore.ServerSecretStore)({}),
         Layer.mock(SecretCheck.SecretCheck)({}),

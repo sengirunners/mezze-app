@@ -41,6 +41,25 @@ side lists and revokes it in Sharing & access like any other session, and owns i
   [`TaskFolders`](../../apps/server/src/workspace/TaskFolders.ts) at every run.
 - **Namespace idempotency keys.** All callers on the linking side share one session on the receiving
   side, so idempotency keys must be hashed with the caller's namespace before forwarding.
+- **An agent's link URL is only a hint.** It can match a saved origin or suggest exactly one saved
+  machine by its exact name (the URL's first DNS label); the user's pick wins even for an exact
+  origin match. A machine answer uses only the client's own addresses, never the unmatched agent
+  URL; a machine without saved addresses needs an address typed by the user, checked against that
+  machine's id. Choosing "Another address" still requires a pasted code. An address alone never
+  moves an unexpired link to another address.
+- **Plain http to a Tailscale peer requires local confirmation.** For a 100.64/10 or
+  fd7a:115c:a1e0::/48 address, the linking machine's running Tailscale must list the exact address
+  as a peer, and the winning OS route's interface must hold a local Tailscale address. A `.ts.net`
+  name is never resolved for credentials: it must be a peer's MagicDNS name in that status, and the
+  link connects to the peer's Tailscale IPv4 after the same route check (Funnel publishes public
+  DNS, and a LAN resolver or cached answer could point elsewhere). Each OAuth and MCP request
+  rechecks the route immediately before sending credentials, with one lazy status snapshot per link
+  attempt or MCP call on Linux and macOS; unknown platforms, unreadable status or routes, timeouts
+  and missing peers refuse credentials. A reporter's `kind: tailnet` describes its own interface
+  and supplies no proof to the linking machine.
+- **Link failures keep the request pending.** Each attempt records its last failure with a fresh
+  command id and sends no agent wake. Success or decline closes the card and wakes once; decline
+  includes the last failure.
 - **Clients read linked threads as standard thread streams.**
   [`PeerThreadRelay`](../../apps/server/src/peer/PeerThreadRelay.ts) proxies the same stream format
   read-only so there is no second transcript schema to maintain.

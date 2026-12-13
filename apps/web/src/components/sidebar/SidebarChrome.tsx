@@ -45,6 +45,9 @@ import { SidebarUpdateArchitectureWarning, SidebarUpdatePill } from "./SidebarUp
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { observeResize } from "~/lib/observeResize";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { CswapSwitcher } from "../../zm/CswapSwitcher";
+import { ZM_HIDES_FOOTER_ROWS } from "../../zm/nav/footer";
+import { ZmUpdateReady } from "../../zm/ZmUpdateReady";
 
 export const SidebarChromeHeader = memo(function SidebarChromeHeader({
   isElectron,
@@ -300,14 +303,16 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             label={gt`Settings`}
             onClick={handleSettingsClick}
           />
-          {pullRequestsSupported && !hiddenEntries.includes("pullRequests") ? (
+          {pullRequestsSupported &&
+          !hiddenEntries.includes("pullRequests") &&
+          !ZM_HIDES_FOOTER_ROWS ? (
             <SidebarUtilityItem
               icon={<PullRequestGlyph.pullRequest />}
               label={gt`Pull requests`}
               onClick={handlePullRequestsClick}
             />
           ) : null}
-          {issuesSupported && !hiddenEntries.includes("issues") ? (
+          {issuesSupported && !hiddenEntries.includes("issues") && !ZM_HIDES_FOOTER_ROWS ? (
             <SidebarUtilityItem
               icon={<IssueGlyph.issue />}
               label={gt({ context: "sidebar link to the list of issues" })`Issues`}
@@ -321,6 +326,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
               onClick={handleUsageClick}
             />
           ) : null}
+          <CswapSwitcher />
         </>
       )}
       <SidebarThreadUndoNotice />
@@ -332,6 +338,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
 export const SidebarChromeFooter = memo(function SidebarChromeFooter() {
   return (
     <SidebarFooter>
+      <ZmUpdateReady />
       {/* Half the footer's gap: the icon buttons below already have space above their icons. */}
       <div className="-mb-1 flex flex-col gap-2 empty:hidden">
         <SidebarHostPressureWarning />

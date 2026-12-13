@@ -38,6 +38,7 @@ import {
   type PersistedServerRuntimeState,
 } from "../serverRuntimeState.ts";
 import { resolveHostCliCommand } from "./invocation.ts";
+import { connectName } from "../zm/connectName.ts";
 import { ServePortOccupiedError } from "./pair.ts";
 
 import packageJson from "../../package.json" with { type: "json" };
@@ -392,9 +393,14 @@ describe("t3 pair", () => {
           typeof error === "object" && error !== null && "cause" in error ? error.cause : error,
         );
         assert.include(rendered, "No running T3 Code server found.");
-        for (const subcommand of ["serve", "connect"]) {
+        // Z3 builds have no hosted relay, so the hint names `connect` only where one exists.
+        for (const subcommand of connectName === null ? ["serve"] : ["serve", "connect"]) {
           const { command } = yield* resolveHostCliCommand(subcommand, ["--base-dir", baseDir]);
           assert.include(rendered, `\`${command}\``);
+        }
+        if (connectName === null) {
+          const { command } = yield* resolveHostCliCommand("connect", ["--base-dir", baseDir]);
+          assert.notInclude(rendered, command);
         }
       }),
     ).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),

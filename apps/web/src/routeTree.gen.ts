@@ -24,7 +24,9 @@ import { Route as ChatSettingsRouteImport } from './routes/_chat.settings'
 import { Route as ChatPullRequestsRouteImport } from './routes/_chat.pull-requests'
 import { Route as ChatNewRouteImport } from './routes/_chat.new'
 import { Route as ChatIssuesRouteImport } from './routes/_chat.issues'
+import { Route as ChatDecisionsRouteImport } from './routes/_chat.decisions'
 import { Route as ThreadsEnvironmentIdThreadIdRouteImport } from './routes/threads.$environmentId.$threadId'
+import { Route as ChatZmDeskPreviewRouteImport } from './routes/_chat.zm.desk-preview'
 import { Route as ChatSettingsWorktreesRouteImport } from './routes/_chat.settings.worktrees'
 import { Route as ChatSettingsVoiceRouteImport } from './routes/_chat.settings.voice'
 import { Route as ChatSettingsToolsRouteImport } from './routes/_chat.settings.tools'
@@ -55,6 +57,8 @@ import { Route as ChatSettingsAccessRouteImport } from './routes/_chat.settings.
 import { Route as ChatSettingsAboutRouteImport } from './routes/_chat.settings.about'
 import { Route as ChatDraftDraftIdRouteImport } from './routes/_chat.draft.$draftId'
 import { Route as ChatEnvironmentIdThreadIdRouteImport } from './routes/_chat.$environmentId.$threadId'
+import { Route as ChatDecisionsEnvironmentIdAskIdRouteImport } from './routes/_chat.decisions_.$environmentId.$askId'
+import { Route as ChatZmDesksProjectSlugRouteImport } from './routes/_chat.zm.desks.$project.$slug'
 import { Route as ChatLinkedViaEnvironmentIdLinkedEnvironmentIdLinkedThreadIdRouteImport } from './routes/_chat.linked.$viaEnvironmentId.$linkedEnvironmentId.$linkedThreadId'
 
 const WelcomeRoute = WelcomeRouteImport.update({
@@ -131,12 +135,22 @@ const ChatIssuesRoute = ChatIssuesRouteImport.update({
   path: '/issues',
   getParentRoute: () => ChatRoute,
 } as any)
+const ChatDecisionsRoute = ChatDecisionsRouteImport.update({
+  id: '/decisions',
+  path: '/decisions',
+  getParentRoute: () => ChatRoute,
+} as any)
 const ThreadsEnvironmentIdThreadIdRoute =
   ThreadsEnvironmentIdThreadIdRouteImport.update({
     id: '/threads/$environmentId/$threadId',
     path: '/threads/$environmentId/$threadId',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ChatZmDeskPreviewRoute = ChatZmDeskPreviewRouteImport.update({
+  id: '/zm/desk-preview',
+  path: '/zm/desk-preview',
+  getParentRoute: () => ChatRoute,
+} as any)
 const ChatSettingsWorktreesRoute = ChatSettingsWorktreesRouteImport.update({
   id: '/worktrees',
   path: '/worktrees',
@@ -292,6 +306,17 @@ const ChatEnvironmentIdThreadIdRoute =
     path: '/$environmentId/$threadId',
     getParentRoute: () => ChatRoute,
   } as any)
+const ChatDecisionsEnvironmentIdAskIdRoute =
+  ChatDecisionsEnvironmentIdAskIdRouteImport.update({
+    id: '/decisions_/$environmentId/$askId',
+    path: '/decisions/$environmentId/$askId',
+    getParentRoute: () => ChatRoute,
+  } as any)
+const ChatZmDesksProjectSlugRoute = ChatZmDesksProjectSlugRouteImport.update({
+  id: '/zm/desks/$project/$slug',
+  path: '/zm/desks/$project/$slug',
+  getParentRoute: () => ChatRoute,
+} as any)
 const ChatLinkedViaEnvironmentIdLinkedEnvironmentIdLinkedThreadIdRoute =
   ChatLinkedViaEnvironmentIdLinkedEnvironmentIdLinkedThreadIdRouteImport.update(
     {
@@ -309,6 +334,7 @@ export interface FileRoutesByFullPath {
   '/guest': typeof GuestRoute
   '/pair': typeof PairRoute
   '/welcome': typeof WelcomeRoute
+  '/decisions': typeof ChatDecisionsRoute
   '/issues': typeof ChatIssuesRoute
   '/new': typeof ChatNewRoute
   '/pull-requests': typeof ChatPullRequestsRoute
@@ -346,8 +372,11 @@ export interface FileRoutesByFullPath {
   '/settings/tools': typeof ChatSettingsToolsRoute
   '/settings/voice': typeof ChatSettingsVoiceRoute
   '/settings/worktrees': typeof ChatSettingsWorktreesRoute
+  '/zm/desk-preview': typeof ChatZmDeskPreviewRoute
   '/threads/$environmentId/$threadId': typeof ThreadsEnvironmentIdThreadIdRoute
+  '/decisions/$environmentId/$askId': typeof ChatDecisionsEnvironmentIdAskIdRoute
   '/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId': typeof ChatLinkedViaEnvironmentIdLinkedEnvironmentIdLinkedThreadIdRoute
+  '/zm/desks/$project/$slug': typeof ChatZmDesksProjectSlugRoute
 }
 export interface FileRoutesByTo {
   '/approve-agent': typeof ApproveAgentRoute
@@ -356,6 +385,7 @@ export interface FileRoutesByTo {
   '/guest': typeof GuestRoute
   '/pair': typeof PairRoute
   '/welcome': typeof WelcomeRoute
+  '/decisions': typeof ChatDecisionsRoute
   '/issues': typeof ChatIssuesRoute
   '/new': typeof ChatNewRoute
   '/pull-requests': typeof ChatPullRequestsRoute
@@ -394,8 +424,11 @@ export interface FileRoutesByTo {
   '/settings/tools': typeof ChatSettingsToolsRoute
   '/settings/voice': typeof ChatSettingsVoiceRoute
   '/settings/worktrees': typeof ChatSettingsWorktreesRoute
+  '/zm/desk-preview': typeof ChatZmDeskPreviewRoute
   '/threads/$environmentId/$threadId': typeof ThreadsEnvironmentIdThreadIdRoute
+  '/decisions/$environmentId/$askId': typeof ChatDecisionsEnvironmentIdAskIdRoute
   '/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId': typeof ChatLinkedViaEnvironmentIdLinkedEnvironmentIdLinkedThreadIdRoute
+  '/zm/desks/$project/$slug': typeof ChatZmDesksProjectSlugRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -406,6 +439,7 @@ export interface FileRoutesById {
   '/guest': typeof GuestRoute
   '/pair': typeof PairRoute
   '/welcome': typeof WelcomeRoute
+  '/_chat/decisions': typeof ChatDecisionsRoute
   '/_chat/issues': typeof ChatIssuesRoute
   '/_chat/new': typeof ChatNewRoute
   '/_chat/pull-requests': typeof ChatPullRequestsRoute
@@ -444,8 +478,11 @@ export interface FileRoutesById {
   '/_chat/settings/tools': typeof ChatSettingsToolsRoute
   '/_chat/settings/voice': typeof ChatSettingsVoiceRoute
   '/_chat/settings/worktrees': typeof ChatSettingsWorktreesRoute
+  '/_chat/zm/desk-preview': typeof ChatZmDeskPreviewRoute
   '/threads/$environmentId/$threadId': typeof ThreadsEnvironmentIdThreadIdRoute
+  '/_chat/decisions_/$environmentId/$askId': typeof ChatDecisionsEnvironmentIdAskIdRoute
   '/_chat/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId': typeof ChatLinkedViaEnvironmentIdLinkedEnvironmentIdLinkedThreadIdRoute
+  '/_chat/zm/desks/$project/$slug': typeof ChatZmDesksProjectSlugRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -457,6 +494,7 @@ export interface FileRouteTypes {
     | '/guest'
     | '/pair'
     | '/welcome'
+    | '/decisions'
     | '/issues'
     | '/new'
     | '/pull-requests'
@@ -494,8 +532,11 @@ export interface FileRouteTypes {
     | '/settings/tools'
     | '/settings/voice'
     | '/settings/worktrees'
+    | '/zm/desk-preview'
     | '/threads/$environmentId/$threadId'
+    | '/decisions/$environmentId/$askId'
     | '/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId'
+    | '/zm/desks/$project/$slug'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/approve-agent'
@@ -504,6 +545,7 @@ export interface FileRouteTypes {
     | '/guest'
     | '/pair'
     | '/welcome'
+    | '/decisions'
     | '/issues'
     | '/new'
     | '/pull-requests'
@@ -542,8 +584,11 @@ export interface FileRouteTypes {
     | '/settings/tools'
     | '/settings/voice'
     | '/settings/worktrees'
+    | '/zm/desk-preview'
     | '/threads/$environmentId/$threadId'
+    | '/decisions/$environmentId/$askId'
     | '/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId'
+    | '/zm/desks/$project/$slug'
   id:
     | '__root__'
     | '/_chat'
@@ -553,6 +598,7 @@ export interface FileRouteTypes {
     | '/guest'
     | '/pair'
     | '/welcome'
+    | '/_chat/decisions'
     | '/_chat/issues'
     | '/_chat/new'
     | '/_chat/pull-requests'
@@ -591,8 +637,11 @@ export interface FileRouteTypes {
     | '/_chat/settings/tools'
     | '/_chat/settings/voice'
     | '/_chat/settings/worktrees'
+    | '/_chat/zm/desk-preview'
     | '/threads/$environmentId/$threadId'
+    | '/_chat/decisions_/$environmentId/$askId'
     | '/_chat/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId'
+    | '/_chat/zm/desks/$project/$slug'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -714,12 +763,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChatIssuesRouteImport
       parentRoute: typeof ChatRoute
     }
+    '/_chat/decisions': {
+      id: '/_chat/decisions'
+      path: '/decisions'
+      fullPath: '/decisions'
+      preLoaderRoute: typeof ChatDecisionsRouteImport
+      parentRoute: typeof ChatRoute
+    }
     '/threads/$environmentId/$threadId': {
       id: '/threads/$environmentId/$threadId'
       path: '/threads/$environmentId/$threadId'
       fullPath: '/threads/$environmentId/$threadId'
       preLoaderRoute: typeof ThreadsEnvironmentIdThreadIdRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_chat/zm/desk-preview': {
+      id: '/_chat/zm/desk-preview'
+      path: '/zm/desk-preview'
+      fullPath: '/zm/desk-preview'
+      preLoaderRoute: typeof ChatZmDeskPreviewRouteImport
+      parentRoute: typeof ChatRoute
     }
     '/_chat/settings/worktrees': {
       id: '/_chat/settings/worktrees'
@@ -931,6 +994,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChatEnvironmentIdThreadIdRouteImport
       parentRoute: typeof ChatRoute
     }
+    '/_chat/decisions_/$environmentId/$askId': {
+      id: '/_chat/decisions_/$environmentId/$askId'
+      path: '/decisions/$environmentId/$askId'
+      fullPath: '/decisions/$environmentId/$askId'
+      preLoaderRoute: typeof ChatDecisionsEnvironmentIdAskIdRouteImport
+      parentRoute: typeof ChatRoute
+    }
+    '/_chat/zm/desks/$project/$slug': {
+      id: '/_chat/zm/desks/$project/$slug'
+      path: '/zm/desks/$project/$slug'
+      fullPath: '/zm/desks/$project/$slug'
+      preLoaderRoute: typeof ChatZmDesksProjectSlugRouteImport
+      parentRoute: typeof ChatRoute
+    }
     '/_chat/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId': {
       id: '/_chat/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId'
       path: '/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId'
@@ -1008,6 +1085,7 @@ const ChatSettingsRouteWithChildren = ChatSettingsRoute._addFileChildren(
 )
 
 interface ChatRouteChildren {
+  ChatDecisionsRoute: typeof ChatDecisionsRoute
   ChatIssuesRoute: typeof ChatIssuesRoute
   ChatNewRoute: typeof ChatNewRoute
   ChatPullRequestsRoute: typeof ChatPullRequestsRoute
@@ -1017,10 +1095,14 @@ interface ChatRouteChildren {
   ChatIndexRoute: typeof ChatIndexRoute
   ChatEnvironmentIdThreadIdRoute: typeof ChatEnvironmentIdThreadIdRoute
   ChatDraftDraftIdRoute: typeof ChatDraftDraftIdRoute
+  ChatZmDeskPreviewRoute: typeof ChatZmDeskPreviewRoute
+  ChatDecisionsEnvironmentIdAskIdRoute: typeof ChatDecisionsEnvironmentIdAskIdRoute
   ChatLinkedViaEnvironmentIdLinkedEnvironmentIdLinkedThreadIdRoute: typeof ChatLinkedViaEnvironmentIdLinkedEnvironmentIdLinkedThreadIdRoute
+  ChatZmDesksProjectSlugRoute: typeof ChatZmDesksProjectSlugRoute
 }
 
 const ChatRouteChildren: ChatRouteChildren = {
+  ChatDecisionsRoute: ChatDecisionsRoute,
   ChatIssuesRoute: ChatIssuesRoute,
   ChatNewRoute: ChatNewRoute,
   ChatPullRequestsRoute: ChatPullRequestsRoute,
@@ -1030,8 +1112,11 @@ const ChatRouteChildren: ChatRouteChildren = {
   ChatIndexRoute: ChatIndexRoute,
   ChatEnvironmentIdThreadIdRoute: ChatEnvironmentIdThreadIdRoute,
   ChatDraftDraftIdRoute: ChatDraftDraftIdRoute,
+  ChatZmDeskPreviewRoute: ChatZmDeskPreviewRoute,
+  ChatDecisionsEnvironmentIdAskIdRoute: ChatDecisionsEnvironmentIdAskIdRoute,
   ChatLinkedViaEnvironmentIdLinkedEnvironmentIdLinkedThreadIdRoute:
     ChatLinkedViaEnvironmentIdLinkedEnvironmentIdLinkedThreadIdRoute,
+  ChatZmDesksProjectSlugRoute: ChatZmDesksProjectSlugRoute,
 }
 
 const ChatRouteWithChildren = ChatRoute._addFileChildren(ChatRouteChildren)

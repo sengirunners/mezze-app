@@ -143,8 +143,11 @@ it.effect.each(deliveries)(
         queryRunner: {
           allocateSessionId: Effect.succeed(sessionId),
           open: () =>
-            Effect.succeed({
-              messages: Stream.fromQueue(sdkMessages),
+            Effect.map(Deferred.make<void>(), (closed) => ({
+              // Z3 (ZM-SEAMS.md): a scheduled run reopens the query; a closed one stops reading frames.
+              messages: Stream.fromQueue(sdkMessages).pipe(
+                Stream.interruptWhen(Deferred.await(closed)),
+              ),
               offer: (message) =>
                 Effect.sync(() => {
                   offers.push(message);
@@ -168,8 +171,8 @@ it.effect.each(deliveries)(
               listPermissionRules: Effect.die("unexpected permission rules read"),
               stopTask: () => Effect.void,
               interrupt: Effect.die("automatic delivery must never interrupt"),
-              close: Effect.void,
-            }),
+              close: Deferred.succeed(closed, undefined).pipe(Effect.asVoid),
+            })),
           forkSession: () => Effect.die("unused"),
           subagentLaunchToolUseId: () => Effect.succeed(null),
           subagentModel: () => Effect.succeed(null),

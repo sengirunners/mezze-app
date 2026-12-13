@@ -1,5 +1,11 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { effectiveHiddenNavigationTabs, visibleNavigationTabs } from "./navigation-tab-order";
+
+vi.mock("../../../zm/zmTabs", async (actual) => ({
+  ...(await actual<object>()),
+  Z3_TAB_ORDER: ["threads", "pullRequests", "issues", "usage"],
+  Z3_FIRST_TAB: "threads",
+}));
 
 describe("navigation tab order", () => {
   it("keeps the other shared entry available when its remembered holder is hidden", () => {

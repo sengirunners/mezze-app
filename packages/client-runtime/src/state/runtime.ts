@@ -102,7 +102,8 @@ interface EnvironmentQueryAtomOptions<Input, A, E, R> extends Omit<
   readonly persistence?: QueryPersistence<A>;
   readonly staleTimeMs?: number;
   readonly idleTtlMs?: number;
-  readonly refreshIntervalMs?: number;
+  /** A function backs off by the last answer; it gets undefined until there is one. */
+  readonly refreshIntervalMs?: number | ((value: A | undefined) => number);
   /** Each change of the returned signal refreshes the query; `query` is the data it refreshes. */
   readonly refreshTrigger?: (
     target: {
@@ -603,13 +604,18 @@ const refreshOnSignalWhileRead =
   };
 
 const refreshEveryUntilFinal =
-  <V>(intervalMs: number, isFinal: (value: V) => boolean) =>
+  <V, T>(
+    interval: number | ((value: T | undefined) => number),
+    isFinal: (value: V) => boolean,
+    answerOf: (value: V) => T | undefined,
+  ) =>
   <A extends V>(self: Atom.Atom<A>): Atom.Atom<A> =>
     Atom.transform(
       self,
       (get) => {
         const value = get(self);
         if (!isFinal(value)) {
+          const intervalMs = typeof interval === "number" ? interval : interval(answerOf(value));
           // oxlint-disable-next-line effecttsgo/global-timers -- Mirrors `Atom.withRefresh`, outside an Effect runtime.
           const handle = setTimeout(() => get.refresh(self), intervalMs);
           get.addFinalizer(() => clearTimeout(handle));
@@ -928,7 +934,11 @@ export function createEnvironmentQueryAtomFamily<R, ER, Input, A, E>(
       const intervalQuery =
         options.refreshIntervalMs === undefined
           ? cache
-          : cache.pipe(refreshEveryUntilFinal(options.refreshIntervalMs, isFinal));
+          : cache.pipe(
+              refreshEveryUntilFinal(options.refreshIntervalMs, isFinal, (result) =>
+                Option.getOrUndefined(AsyncResult.value(result)),
+              ),
+            );
       const refreshTrigger = options.refreshTrigger?.(target, cache);
       const active =
         refreshTrigger === undefined
@@ -1044,7 +1054,9 @@ export function createEnvironmentRpcQueryAtomFamily<
     readonly persistence?: QueryPersistence<EnvironmentRpcSuccess<TTag>>;
     readonly staleTimeMs?: number;
     readonly idleTtlMs?: number;
-    readonly refreshIntervalMs?: number;
+    readonly refreshIntervalMs?:
+      | number
+      | ((value: EnvironmentRpcSuccess<TTag> | undefined) => number);
     readonly refreshTrigger?: (target: {
       readonly environmentId: EnvironmentIdType;
       readonly input: EnvironmentRpcInput<TTag>;

@@ -16,6 +16,7 @@ import {
   buildNewThreadLink,
   PROMPT_LINK_MAX_PROMPT_LENGTH,
   type PromptLinkRepository,
+  promptLinksOpenOn,
   sanitizeLinkedPrompt,
 } from "@t3tools/shared/promptLinks";
 
@@ -40,6 +41,7 @@ export function promptLinkFor(
   const trimmed = isAttachmentOnlyBootstrapPrompt(prompt) ? "" : trimMessageText(prompt);
   if (trimmed.length > PROMPT_LINK_MAX_PROMPT_LENGTH) return null;
   if (sanitizeLinkedPrompt(trimmed).text.length === 0) return null;
+  if (!promptLinksOpenOn(configuredHostedAppUrl())) return null;
   return buildNewThreadLink({ prompt: trimmed, ...context, origin: configuredHostedAppUrl() });
 }
 

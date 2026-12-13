@@ -83,6 +83,7 @@ import { PreviewMoreMenu, type PreviewMoreMenuActions } from "./PreviewMoreMenu"
 import { commitBrowserViewportChange } from "~/browser/browserViewportActions";
 import { browserResponsiveViewportForToggle, useBrowserDefaults } from "~/browser/browserDefaults";
 import { BrowserDeviceToolbar } from "~/browser/BrowserDeviceToolbar";
+import { WalkButton } from "~/zm/walk/WalkButton";
 import { lockedViewportAspectRatio } from "~/browser/browserDeviceToolbarState";
 import { BROWSER_DEVICE_TOOLBAR_HEIGHT } from "~/browser/browserViewportLayout";
 import { useBrowserLayoutZoomFactor } from "~/browser/useBrowserLayoutZoomFactor";
@@ -1038,14 +1039,19 @@ export function PreviewView({
             : undefined
         }
         leadingActions={
-          activeProfileId !== browserDefaults.profileId ? (
-            <SharedTooltipTrigger
-              render={<Badge variant="outline" className="max-w-28 shrink-0" />}
-              label={activeProfileName}
-            >
-              <span className="truncate">{activeProfileName}</span>
-            </SharedTooltipTrigger>
-          ) : null
+          <>
+            {previewBridge && !isServerTab ? (
+              <WalkButton threadRef={threadRef} tabId={tabId} runtimeTabId={runtimeTabId} />
+            ) : null}
+            {activeProfileId !== browserDefaults.profileId ? (
+              <SharedTooltipTrigger
+                render={<Badge variant="outline" className="max-w-28 shrink-0" />}
+                label={activeProfileName}
+              >
+                <span className="truncate">{activeProfileName}</span>
+              </SharedTooltipTrigger>
+            ) : null}
+          </>
         }
         trailingActions={
           moreMenuActions ? (

@@ -31,7 +31,10 @@ export function maskHostRequestAddress(address: string): string {
   return `${address[0]}***${address.slice(at)}`;
 }
 
-/** Normalized recipient email digest; neither the relay nor host disk records store plaintext emails. */
+/**
+ * Normalized recipient email digest; neither the relay nor host disk records store plaintext emails.
+ * @public zm: only infra/relay calls it, which the public Mezze tree leaves out.
+ */
 export function hostRequestAddressDigest(address: string): string {
   return Base64Url.encode(hash(`t3-host-request-address-v1:${address.trim().toLowerCase()}`));
 }

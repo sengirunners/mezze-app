@@ -157,6 +157,11 @@ import {
   SavedBackendListRow,
 } from "./SavedEnvironmentRows";
 import { AddEnvironmentDialog } from "./AddEnvironmentDialog";
+import { ZmPhoneDecisionsRow } from "../../zm/ZmPhoneDecisionsRow";
+import { ZmAccessSection } from "../../zm/ZmAccessSection";
+import { ZmKeyGroupsSection } from "../../zm/ZmKeyGroupsSection";
+import { ZmMachineEnvironmentRows } from "../../zm/environments/ZmEnvironmentSource";
+import { ZmEnvironmentsNote } from "../../zm/environments/ZmEnvironmentsNote";
 import {
   type ConnectDeviceRevokeRequest,
   RevokeConnectDeviceDialog,
@@ -1428,6 +1433,10 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                 {renderNetworkAccessRow()}
                 {renderEndpointRows()}
                 {renderTailscaleRow()}
+                <ZmPhoneDecisionsRow
+                  environmentId={primaryEnvironmentId}
+                  endpoint={tailscaleHttpsEndpoint}
+                />
                 {renderWslRow()}
               </>
             ) : canManageLocalBackend ? (
@@ -1489,6 +1498,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
             <FoldedSettingsSection
               id="authorized-clients"
               title={gt`Authorized clients`}
+              description={gt`Browsers and devices that are signed in to this machine. Open it to revoke one you lost or don't recognise.`}
               collapsedContent={
                 canReadAccess && newestPairingLink
                   ? renderPairingClientsList([newestPairingLink], [])
@@ -1536,6 +1546,12 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
               </ScrollArea>
             </FoldedSettingsSection>
           ) : null}
+          {canReadAccess && accessEnvironmentId !== null ? (
+            <ZmAccessSection environmentId={accessEnvironmentId} />
+          ) : null}
+          {canReadAccess && accessEnvironmentId !== null ? (
+            <ZmKeyGroupsSection environmentId={accessEnvironmentId} />
+          ) : null}
           {canReadAccess &&
           connectDevices !== null &&
           (connectDeviceRequests.length > 0 || connectDevices.length > 0) ? (
@@ -1569,7 +1585,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                 <AlertDialogDescription>
                   {pendingDesktopServerExposureMode === "network-accessible"
                     ? gt`Let your other devices connect to T3 Code over the network. Pair devices to give them access. T3 Code will restart.`
-                    : gt`Devices connected over your local network will disconnect. Existing tunnels, such as T3 Connect or Tailscale HTTPS, keep working. T3 Code will restart.`}
+                    : gt`Devices connected over your local network will disconnect. Existing tunnels, such as Tailscale HTTPS, keep working. T3 Code will restart.`}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
@@ -1850,6 +1866,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
     <SettingsPageContainer>
       {desktopBridge ? (
         <SettingsSection id="this-app" title={gt`This app`}>
+          <ZmEnvironmentsNote section="this-app" />
           <LocalEnvironmentSetting />
         </SettingsSection>
       ) : null}
@@ -1894,6 +1911,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
           </div>
         }
       >
+        <ZmEnvironmentsNote section="environments" />
         {environmentsView === "map" ? (
           <EnvironmentsMap
             footerId={searchableSetting("linked-environments").id}
@@ -1958,6 +1976,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
             />
           </>
         )}
+        <ZmMachineEnvironmentRows environmentId={primaryEnvironmentId} />
       </SettingsSection>
       {hasCloudPublicConfig() ? (
         <RemoveT3ConnectEnvironmentDialog

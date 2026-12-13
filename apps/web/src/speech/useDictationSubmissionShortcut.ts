@@ -2,6 +2,7 @@ import { useEffect, useRef, type RefObject } from "react";
 
 import { isCommandPaletteOpen } from "../commandPaletteBus";
 import { shouldRedirectInputToComposer } from "../components/chat/composerFocusRedirect";
+import { zmIssueCovers } from "../zm/zmIssueCover";
 
 function isFrozenComposerTarget(target: Element, form: HTMLFormElement | null) {
   return (
@@ -27,6 +28,7 @@ export function useDictationSubmissionShortcut(input: {
     if (!input.enabled) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || isCommandPaletteOpen()) return;
+      if (zmIssueCovers(latest.current.formRef.current)) return;
       const target = event.target;
       if (!(target instanceof Element)) return;
       if (

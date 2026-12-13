@@ -1,4 +1,4 @@
-import { NodeHttpServer } from "@effect/platform-node";
+import { NodeHttpClient, NodeHttpServer } from "@effect/platform-node";
 import { type ExecutionEnvironmentDescriptor, OrchestratorMcpFailure } from "@t3tools/contracts";
 import { expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";
@@ -17,6 +17,7 @@ import { Tool, Toolkit } from "effect/ai";
 import {
   FetchHttpClient,
   HttpClient,
+  HttpClientRequest,
   HttpServer,
   HttpServerRequest,
   HttpServerResponse,
@@ -535,6 +536,170 @@ it.effect("tells the agent to link again once the peer revokes the link or it ex
       expect(yield* Ref.get(b.bearers)).toEqual([]);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+);
+
+it.live(
+  "links a confirmed tailnet peer, refuses unconfirmed peers, and skips refused machine addresses",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const b = yield* serveB(box);
+        const tailnet = "http://100.64.0.105:3773";
+        let invalidateOnProbe = false;
+        let routeUsable = true;
+        const client = Layer.effect(
+          HttpClient.HttpClient,
+          HttpClient.HttpClient.pipe(
+            Effect.map((transport) =>
+              HttpClient.make((request) =>
+                transport
+                  .execute(
+                    HttpClientRequest.setUrl(request, request.url.replace(tailnet, b.url)).pipe(
+                      HttpClientRequest.setHeader("host", new URL(request.url).host),
+                    ),
+                  )
+                  .pipe(
+                    Effect.tap(() =>
+                      Effect.sync(() => {
+                        if (invalidateOnProbe && request.method === "GET") routeUsable = false;
+                      }),
+                    ),
+                  ),
+              ),
+            ),
+          ),
+        ).pipe(Layer.provide(NodeHttpClient.layerNodeHttp));
+        const context = yield* layerLinkingEnvironment(
+          laptop,
+          undefined,
+          undefined,
+          undefined,
+          client,
+        ).pipe(Layer.build);
+        const links = Context.get(context, PeerLinks.PeerLinks);
+        const pairing = yield* b.auth.issuePairingCredential();
+        const input = { url: tailnet, pairingCode: pairing.credential, access: "auto" as const };
+        for (const confirmation of [
+          () => Effect.succeed(() => Effect.succeed(new Map<string, string>())),
+          () => Effect.succeed(() => Effect.die("unreadable Tailscale")),
+        ]) {
+          const error = yield* links
+            .link(input)
+            .pipe(Effect.provideService(PeerLinks.TailnetPeer, confirmation), Effect.flip);
+          expect(error.message).toContain("this machine's Tailscale does not confirm a peer route");
+          expect(yield* b.linkedSessions).toHaveLength(0);
+        }
+        const lan = yield* links.link({ ...input, url: "http://10.0.0.2:3773" }).pipe(
+          Effect.provideService(PeerLinks.TailnetPeer, () =>
+            Effect.succeed((hosts) => Effect.succeed(new Map(hosts.map((host) => [host, host])))),
+          ),
+          Effect.flip,
+        );
+        expect(lan.message).toContain("plain http");
+        for (const url of [
+          "http://box.tail.ts.net:3773",
+          "http://[fd7a:115c:a1e0::5534:786a]:3773",
+        ]) {
+          const unconfirmed = yield* links.link({ ...input, url }).pipe(
+            Effect.provideService(PeerLinks.TailnetPeer, () =>
+              Effect.succeed(() => Effect.succeed(new Map<string, string>())),
+            ),
+            Effect.flip,
+          );
+          expect(unconfirmed.message).toContain(
+            "this machine's Tailscale does not confirm a peer route",
+          );
+        }
+        let confirmations = 0;
+        const linked = yield* links
+          .link({
+            ...input,
+            url: "http://box.tail.ts.net:3773",
+            expectedEnvironmentId: box.environmentId,
+            alternateUrls: [tailnet + "/"],
+          })
+          .pipe(
+            Effect.provideService(PeerLinks.TailnetPeer, () =>
+              Effect.sync(() => {
+                confirmations++;
+                return (hosts: ReadonlyArray<string>) => {
+                  // The link checks the name and its alternate, then each request the pinned address.
+                  expect(["box.tail.ts.net", "100.64.0.105"]).toEqual(
+                    expect.arrayContaining([...hosts]),
+                  );
+                  // A name is reached at the address Tailscale gives it, never through DNS.
+                  return Effect.succeed(new Map(hosts.map((host) => [host, "100.64.0.105"])));
+                };
+              }),
+            ),
+          );
+        expect(confirmations).toBe(1);
+        expect(linked.environmentId).toBe(box.environmentId);
+        expect(Option.getOrThrow(yield* links.get(box.environmentId)).urls).toEqual([tailnet]);
+        const peer = Context.get(context, PeerMcpClient.PeerMcpClient);
+        const call = peer.call({
+          environmentId: box.environmentId,
+          tool: "probe",
+          arguments: {},
+          limits: { runtimeMode: "full-access", interactionMode: "default" },
+          success: Probe,
+        });
+        // A link stored by name reaches the peer, and renews, at its Tailscale address.
+        const byName = "http://box.tail.ts.net:3773";
+        const pinned = Effect.provideService(PeerLinks.TailnetPeer, () =>
+          Effect.succeed((hosts: ReadonlyArray<string>) =>
+            Effect.succeed(new Map(hosts.map((host) => [host, "100.64.0.105"]))),
+          ),
+        );
+        const sql = Context.get(context, SqlClient.SqlClient);
+        yield* sql`UPDATE peer_environment_links SET urls_json = ${JSON.stringify([byName])}`;
+        yield* call.pipe(pinned);
+        const renewed = yield* links
+          .link({
+            ...input,
+            url: byName,
+            pairingCode: (yield* b.auth.issuePairingCredential()).credential,
+          })
+          .pipe(pinned);
+        expect(renewed.urls).toEqual([tailnet]);
+        yield* call.pipe(
+          Effect.provideService(PeerLinks.TailnetPeer, () =>
+            Effect.succeed((hosts) => Effect.succeed(new Map(hosts.map((host) => [host, host])))),
+          ),
+        );
+        for (const afterProbe of [false, true]) {
+          yield* Ref.set(b.bearers, []);
+          routeUsable = afterProbe;
+          invalidateOnProbe = afterProbe;
+          const blocked = yield* call.pipe(
+            Effect.provideService(PeerLinks.TailnetPeer, () =>
+              Effect.succeed((hosts) =>
+                Effect.sync(() => new Map(routeUsable ? hosts.map((host) => [host, host]) : [])),
+              ),
+            ),
+            Effect.flip,
+          );
+          expect(blocked.code).toBe("orchestration_error");
+          expect(yield* Ref.get(b.bearers)).toEqual([]);
+        }
+        invalidateOnProbe = false;
+        const fresh = yield* b.auth.issuePairingCredential();
+        const picked = yield* links
+          .link({
+            ...input,
+            pairingCode: fresh.credential,
+            url: "http://100.64.0.106:3773",
+            alternateUrls: [b.url],
+            expectedEnvironmentId: box.environmentId,
+          })
+          .pipe(
+            Effect.provideService(PeerLinks.TailnetPeer, () =>
+              Effect.succeed(() => Effect.succeed(new Map<string, string>())),
+            ),
+          );
+        expect(picked.urls).toEqual([b.url]);
+      }),
+    ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
 it.effect(

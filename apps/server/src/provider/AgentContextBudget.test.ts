@@ -63,6 +63,7 @@ import { DocumentText } from "./DocumentText.ts";
 import { EnvironmentThemeService } from "../environmentTheme.ts";
 import { ProviderRegistry } from "./ProviderRegistry.ts";
 import budget from "./agentContextBudget.json" with { type: "json" };
+import { withZmContext } from "../zm/contextBudget.ts";
 
 // Registration only stores tool definitions, so the handlers' services are never called.
 const toolHandlerServices = Layer.mergeAll(
@@ -196,6 +197,6 @@ it.effect("agent context matches the committed budget", () =>
     expect(
       measured,
       "Set agentContextBudget.json to the measured values. Before you cut text to fit, run the evals that cover it (evals/README.md).",
-    ).toEqual(budget);
+    ).toEqual(withZmContext(budget));
   }).pipe(Effect.provide(layerAdvertisedTools)),
 );

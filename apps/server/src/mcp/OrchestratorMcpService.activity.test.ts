@@ -1190,6 +1190,87 @@ it("requestSecret saves a pasted value to a file without opening a card", async 
   }).pipe(Effect.provide(layer), Effect.runPromise);
 });
 
+// zm-ds9n: a card in a task delegated from a linked environment showed to no one and timed out.
+it("requestSecret refuses a card in a task delegated from a linked environment", async () => {
+  const projection = {
+    thread: {
+      ...baseThread({
+        threadId: parentThreadId,
+        title: "Linux proof",
+        instanceId: parentInstanceId,
+        model: "gpt-5.4",
+      }),
+      linkOrigin: { sessionId: "link-session", label: "Mac", access: "full-access" },
+      delegatedFrom: {
+        environmentId: EnvironmentId.make("environment-mac"),
+        threadId: ThreadId.make("thread-on-mac"),
+        title: "Release readiness",
+      },
+    },
+    runs: [{ ...makeRun({ id: activeRunId, ordinal: 1, status: "running" }), rootNodeId: taskId }],
+    visibleTurnItems: [],
+    turnItems: [],
+    providerTurns: [],
+    runtimeRequests: [],
+    messages: [],
+    contextTransfers: [],
+    subagents: [],
+    updatedAt: now,
+  } as unknown as OrchestrationV2ThreadProjection;
+  const dispatched: Array<unknown> = [];
+  const file = "/home/user/.t3/userdata/secrets/files/0123456789abcdef0123456789abcdef";
+  const layer = layerOrchestratorService.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        Layer.mock(ThreadManagementService.ThreadManagementService)({
+          getThreadRecords: () => Effect.succeed(projection),
+          getThreadShell: () =>
+            Effect.succeed(projection.thread as unknown as OrchestrationV2ThreadShell),
+          dispatch: (command) => Effect.sync(() => void dispatched.push(command) as never),
+        } satisfies Partial<ThreadManagementService.ThreadManagementService["Service"]>),
+        ServerSettings.layerTest(),
+        Layer.mock(ProviderRegistry.ProviderRegistry)({
+          getProviders: Effect.succeed([]),
+        } satisfies Partial<ProviderRegistry.ProviderRegistry["Service"]>),
+        Layer.mock(ProjectService.ProjectService)({}),
+        Layer.mock(SecretRequests.SecretRequests)({
+          savePasted: () => Effect.succeed(file),
+        }),
+        Layer.mock(RemoteDelegation.RemoteDelegation)({}),
+        Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
+        Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({}),
+        NodeCrypto.layer,
+      ),
+    ),
+  );
+
+  await Effect.gen(function* () {
+    const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+    for (const delivery of [undefined, "file" as const]) {
+      const refused = yield* service
+        .requestSecret(makeScope(), {
+          label: "sudo password",
+          reason: "Installs the runner as root.",
+          ...(delivery === undefined ? {} : { delivery }),
+          timeoutMs: 3_600_000,
+        })
+        .pipe(Effect.flip);
+      expect(refused.code).toBe("capability_denied");
+      expect(refused.message).toContain('delegated from "Release readiness"');
+    }
+    // No card was opened, so none waits to time out.
+    expect(dispatched).toEqual([]);
+
+    // A value the user pasted here needs no card and still saves.
+    const pasted = yield* service.requestSecret(makeScope(), {
+      label: "sudo password",
+      reason: "Installs the runner as root.",
+      value: "hunter2",
+    });
+    expect(pasted).toEqual({ status: "saved", file });
+  }).pipe(Effect.provide(layer), Effect.runPromise);
+});
+
 it("requestSecret returns the unsaved note for a declined, cancelled or timed-out card", async () => {
   const outcomes = ["declined", "cancelled", "pending"] as const;
   const results = await Effect.forEach(outcomes, (outcome) => {

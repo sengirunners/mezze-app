@@ -63,6 +63,7 @@ import {
   parseRateTable,
   type RateTable,
 } from "./usagePricing.ts";
+import { zmShapesUsage } from "../zm/usage/costShape.ts";
 import { piLaunchSessionDir } from "@t3tools/provider-pi/server/usage";
 import {
   DESKTOP_HOST_SCOPE_ENV,
@@ -2104,6 +2105,7 @@ export const make = Effect.gen(function* () {
         const cached = activeCachedFiles.get(file);
         const canUseRollup =
           isDaily &&
+          !zmShapesUsage(provider) &&
           cached !== undefined &&
           isIsolatedCachedFile(cached) &&
           !duplicateCachedFiles.has(cached) &&
@@ -2281,6 +2283,7 @@ export const make = Effect.gen(function* () {
       pricing: summaryPricing,
       scanDurationMs: Math.max(0, finishedAtMs - startedAtMs),
       ...(input.modelFilter === undefined ? {} : { modelFilter: input.modelFilter }),
+      ...(aggregated.topSessions.length === 0 ? {} : { topSessions: aggregated.topSessions }),
       accessRequests: pendingAccessRequests,
       revision,
     } satisfies UsageSummary;

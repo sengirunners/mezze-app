@@ -1,0 +1,15 @@
+# The Z3 email worker (zm-eakh.16.3): posts mail Cloudflare Email Routing hands it to a Z3
+# automation that uses the `email` preset. See docs/zm/automations.md, "Source presets".
+#
+#   npx wrangler deploy --config packages/zm-client/email-worker/wrangler.toml
+#   npx wrangler secret put Z3_HOOK_URL --config packages/zm-client/email-worker/wrangler.toml
+#   npx wrangler secret put Z3_HOOK_SECRET --config packages/zm-client/email-worker/wrangler.toml
+#
+# Then in the zone's Email Routing, send an address (or the catch-all) to this worker.
+name = "z3-email"
+main = "../src/emailWorker.ts"
+compatibility_date = "2026-11-01"
+
+# Optional: also forward every message to a verified address, so nothing is lost if Z3 is down.
+# [vars]
+# FORWARD_TO = "you@example.com"

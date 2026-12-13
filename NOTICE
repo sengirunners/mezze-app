@@ -1,0 +1,25 @@
+Mezze app
+Copyright 2026 Sengi, Inc. (the parts of this repository that are ours, listed below)
+
+This product is a fork of T3 Code (https://github.com/pingdotgg/t3code), which is licensed under the MIT
+License. Upstream's licence text and copyright line, "Copyright (c) 2026 T3 Tools Inc.", are kept
+unchanged in LICENSE and apply to the T3 Code code in this repository. This product is not affiliated
+with or endorsed by T3 Tools Inc. "T3" and "T3 Code" are T3 Tools' names, used here only to say where
+the code comes from.
+
+Ours (Copyright 2026 Sengi, Inc., under the same MIT License):
+- packages/zm-* and packages/provider-zm: the Mezze client, the Mezze provider, the brand
+  layer and the fork tooling
+- apps/server/src/zm/, apps/web/src/zm/, apps/mobile/src/zm/, apps/desktop/src/zm/ and
+  packages/shared/src/zm/: Mezze's server, web, phone and desktop code
+- docs/zm/: our documentation
+- The other paths ZM-SEAMS.md lists as ours in its "Bricks" section (our workflows, evals and server code)
+- The few edits we make to upstream's files, each listed in ZM-SEAMS.md, and the files that replace
+  upstream's README, CONTRIBUTING, security policy and agent guide in this repository
+
+Upstream's (T3 Tools Inc., MIT License): everything else, including the server, orchestration, web,
+desktop and phone apps, and their provider adapters, as merged from upstream at each release.
+
+Third-party software and adapted assets keep their own licences. The licence and attribution text for
+each is in third-party-licenses/, and in the app under Settings > About > Open source licenses.
+Code vendored for reference in .repos/ keeps the licence it came with and is not part of the product.

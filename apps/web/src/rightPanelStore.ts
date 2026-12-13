@@ -20,6 +20,7 @@ import {
 } from "./linkedThreadSurface";
 import type { ThreadPanelPresentation } from "./rightPanelLayout";
 import type { ChatFileAttachment } from "./types";
+import { extensionSurface, type ExtensionSurface } from "./zm/extensionSurface";
 
 const RIGHT_PANEL_KINDS = [
   "diff",
@@ -117,6 +118,7 @@ export type RightPanelSurface =
   | ThreadSurface
   /** A linked environment's thread, read through `viaEnvironmentId`; it has no thread here. */
   | LinkedThreadSurface
+  | ExtensionSurface
   /** A run opened on the Workflows page, titled as the run is for its tab. */
   | {
       id: `workflow-run:${string}`;
@@ -218,6 +220,7 @@ interface RightPanelStoreState {
   openLinkedThread: (ref: ScopedThreadRef, target: LinkedThreadTarget) => void;
   /** Records the title the linked environment gave, so the tab and a reopened one show it. */
   setLinkedThreadTitle: (ref: ScopedThreadRef, surfaceId: string, title: string) => void;
+  openExtension: (ref: ScopedThreadRef, extensionId: string) => void;
   openDevice: (ref: ScopedThreadRef, target: DeviceTabTarget, automatic?: boolean) => void;
   renameDevice: (ref: ScopedThreadRef, surfaceId: string, title: string) => void;
   openBrowser: (ref: ScopedThreadRef, tabId: string | null) => void;
@@ -760,6 +763,12 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
                       const decoded = decodeThreadSurface(surface);
                       return decoded === null ? [] : [decoded];
                     }
+                    if (kind === "extension") {
+                      const { extensionId } = surface as { extensionId?: unknown };
+                      return typeof extensionId === "string" && extensionId !== ""
+                        ? [extensionSurface(extensionId)]
+                        : [];
+                    }
                     // Also drops kinds this build does not know, such as one a newer build saved.
                     if (!(RIGHT_PANEL_KINDS as ReadonlyArray<unknown>).includes(kind)) return [];
                     if (surface.kind === "linked-thread") {
@@ -1109,6 +1118,12 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
               existing ?? surface,
             );
           }),
+        ),
+      openExtension: (ref, extensionId) =>
+        set((state) =>
+          userAction(state, scopedThreadKey(ref), (current) =>
+            upsertSurface(current, extensionSurface(extensionId)),
+          ),
         ),
       openThread: (ref, threadId) =>
         set((state) =>
@@ -1837,7 +1852,7 @@ export function selectThreadPanelOpen(
 export function selectActiveRightPanel(
   byThreadKey: Record<string, ThreadRightPanelState>,
   ref: ScopedThreadRef | null | undefined,
-): RightPanelKind | null {
+): RightPanelSurface["kind"] | null {
   const state = selectThreadRightPanelState(byThreadKey, ref);
   if (!state.isOpen) return null;
   return state.surfaces.find((surface) => surface.id === state.activeSurfaceId)?.kind ?? null;

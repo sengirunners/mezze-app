@@ -50,6 +50,7 @@ import {
   ProviderTurnId,
   RunAttemptId,
   RunId,
+  ScheduledTaskId,
   ThreadId,
 } from "@t3tools/contracts";
 import { mcpAppFromToolItem } from "@t3tools/shared/toolOutput";
@@ -111,6 +112,7 @@ import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter"
 import type * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
 import * as ClaudeAdapterV2 from "./ClaudeAdapterV2.ts";
+import { zmClaudeCompactionOptions } from "../../zm/compactionBudget/claudeCompaction.ts";
 import {
   claudeCompactionCutPoint,
   claudePreparedCompactionTail,
@@ -3999,6 +4001,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
     readonly offer?: (message: SDKUserMessage) => Effect.Effect<void>;
     readonly promptSuggestions?: boolean;
     readonly routeModelCatalog?: ClaudeAdapterV2.ClaudeAdapterV2Options["routeModelCatalog"];
+    readonly zmCompactionBudget?: string;
   }) =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
@@ -4053,11 +4056,15 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           Extract<ProviderAdapter.ProviderAdapterV2Event, { type: "provider_thread.updated" }>
         >();
       let openedOptions: ClaudeAdapterV2.ClaudeAgentSdkQueryOptions | undefined;
+      let openedScheduledTaskId: ClaudeAdapterV2.ClaudeAgentSdkQueryOpenInput["scheduledTaskId"];
       const adapter = yield* ClaudeAdapterV2.makeClaudeAdapterV2({
         instanceId: ClaudeAdapterV2.CLAUDE_DEFAULT_INSTANCE_ID,
         settings: options?.settings ?? DEFAULT_CLAUDE_SETTINGS,
         ...(options?.modelCatalog === undefined ? {} : { modelCatalog: options.modelCatalog }),
         environment: options?.environment ?? {},
+        ...(options?.zmCompactionBudget === undefined
+          ? {}
+          : { zmCompactionBudget: options.zmCompactionBudget }),
         attachmentsDir,
         fileSystem,
         path: yield* Path.Path,
@@ -4081,6 +4088,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           open: (input) =>
             Effect.gen(function* () {
               openedOptions = input.options;
+              openedScheduledTaskId = input.scheduledTaskId;
               const processMessages =
                 options?.freshQueueOnReopen === true && processQueues.length > 0
                   ? yield* Queue.unbounded<SDKMessage>()
@@ -4266,6 +4274,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         planReceipts,
         providerThreadReceipts,
         getOpenedOptions: () => openedOptions,
+        getOpenedScheduledTaskId: () => openedScheduledTaskId,
         terminalEvents,
         hasPendingBackgroundWork,
         until: changes.until,
@@ -9887,6 +9896,231 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       }).pipe(Effect.provide(layerAdapterTest)),
   );
 
+  it.effect.each([
+    { case: "a thread", autoCompactWindow: "", opened: "300000", threshold: 267_000 },
+    {
+      case: "an automation run",
+      autoCompactWindow: "",
+      scheduled: true,
+      opened: "300000",
+      threshold: 267_000,
+    },
+    {
+      case: "a delegated child",
+      autoCompactWindow: "",
+      delegated: true,
+      opened: "300000",
+      threshold: 267_000,
+    },
+    { case: "off", autoCompactWindow: "off", opened: undefined, threshold: undefined },
+    { case: "a set window", autoCompactWindow: "400000", opened: undefined, threshold: 367_000 },
+    {
+      case: "the person's Claude settings",
+      autoCompactWindow: "",
+      userSettings: '{"autoCompactWindow":500000}',
+      opened: undefined,
+      threshold: 467_000,
+    },
+    {
+      case: "the person's project settings",
+      autoCompactWindow: "",
+      projectSettings: '{"modelSettings":{"claude-opus-5-5":{"autoCompactWindow":"auto"}}}',
+      opened: undefined,
+      threshold: undefined,
+    },
+    {
+      case: "the person's own variable",
+      autoCompactWindow: "",
+      environment: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: "200k" },
+      opened: "200k",
+      threshold: 167_000,
+    },
+    {
+      case: "the person's --autocompact",
+      autoCompactWindow: "",
+      launchArgs: "--autocompact 500k",
+      opened: undefined,
+      threshold: undefined,
+    },
+    {
+      case: "compaction the person turned off",
+      autoCompactWindow: "",
+      environment: { DISABLE_AUTO_COMPACT: "1" },
+      opened: undefined,
+      threshold: undefined,
+    },
+  ])(
+    "Z3 compaction budget: $case",
+    ({
+      autoCompactWindow,
+      scheduled,
+      delegated,
+      userSettings,
+      projectSettings,
+      environment,
+      launchArgs,
+      opened,
+      threshold,
+    }) =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const home = yield* fileSystem.makeTempDirectoryScoped({ prefix: "z3-claude-budget-" });
+        const project = yield* fileSystem.makeTempDirectoryScoped({ prefix: "z3-claude-budget-" });
+        if (userSettings !== undefined) {
+          yield* fileSystem.writeFileString(path.join(home, "settings.json"), userSettings);
+        }
+        if (projectSettings !== undefined) {
+          yield* fileSystem.makeDirectory(path.join(project, ".claude"));
+          yield* fileSystem.writeFileString(
+            path.join(project, ".claude", "settings.json"),
+            projectSettings,
+          );
+        }
+        // The same split the driver makes when it creates the adapter.
+        const harness = yield* makeWakeHarnessWithOptions({
+          ...zmClaudeCompactionOptions({
+            ...DEFAULT_CLAUDE_SETTINGS,
+            autoCompactWindow,
+            homePath: home,
+            launchArgs: launchArgs ?? "",
+          }),
+          ...(environment === undefined ? {} : { environment }),
+        });
+        const base = makeClaudeTestTurnInput({
+          threadId: harness.threadId,
+          providerThread: harness.providerThread,
+          now: yield* DateTime.now,
+          attemptId: RunAttemptId.make("attempt-z3-compaction-budget"),
+          text: "Continue.",
+          attachments: [],
+          modelSelection: { ...CLAUDE_TEST_MODEL_SELECTION, model: "claude-opus-5-5" },
+          runtimePolicy: ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+            ...CLAUDE_TEST_RUNTIME_POLICY,
+            cwd: project,
+          }),
+        });
+        const parentThreadId = ThreadId.make("thread-z3-budget-parent");
+        yield* harness.runtime.startTurn({
+          ...base,
+          message: {
+            ...base.message,
+            ...(scheduled === true ? { scheduledTaskId: ScheduledTaskId.make("task-z3") } : {}),
+          },
+          appThread:
+            delegated === true
+              ? {
+                  ...base.appThread,
+                  lineage: {
+                    parentThreadId,
+                    relationshipToParent: "subagent" as const,
+                    rootThreadId: parentThreadId,
+                  },
+                }
+              : base.appThread,
+        });
+        assert.equal(harness.getOpenedOptions()?.env?.CLAUDE_CODE_AUTO_COMPACT_WINDOW, opened);
+        const usage = { ...zeroUsage, input_tokens: 1_000, output_tokens: 75 };
+        yield* Queue.offer(
+          harness.sdkMessages,
+          usageSnapshotFrame("msg_budget", "00000000-0000-4000-8000-000000000795", usage),
+        );
+        yield* Queue.offer(
+          harness.sdkMessages,
+          makeResultFrame({ uuid: "00000000-0000-4000-8000-000000000796", result: "Done." }),
+        );
+        assert.equal((yield* Queue.take(harness.terminalReceipts)).status, "completed");
+        assert.deepEqual(
+          harness.events.flatMap((event) =>
+            event.type === "provider_turn.updated" && event.providerTurn.tokenUsage
+              ? [event.providerTurn.tokenUsage.autoCompactThreshold]
+              : [],
+          ),
+          [threshold],
+        );
+      }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect.each([
+    {
+      case: "keeps the budget after the person sets a window",
+      before: undefined,
+      after: '{"autoCompactWindow":500000}',
+      opened: "300000",
+      thresholds: [267_000, 267_000],
+    },
+    {
+      case: "never claims the budget after the person removes their window",
+      before: '{"autoCompactWindow":500000}',
+      after: "{}",
+      opened: undefined,
+      thresholds: [467_000, undefined],
+    },
+  ])("Z3 compaction budget: a running process $case", ({ before, after, opened, thresholds }) =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fileSystem.makeTempDirectoryScoped({ prefix: "z3-claude-budget-" });
+      const settingsPath = path.join(home, "settings.json");
+      if (before !== undefined) yield* fileSystem.writeFileString(settingsPath, before);
+      const harness = yield* makeWakeHarnessWithOptions(
+        zmClaudeCompactionOptions({
+          ...DEFAULT_CLAUDE_SETTINGS,
+          autoCompactWindow: "",
+          homePath: home,
+        }),
+      );
+      const now = yield* DateTime.now;
+      const turn = (ordinal: number) =>
+        Effect.gen(function* () {
+          yield* harness.runtime.startTurn(
+            makeClaudeTestTurnInput({
+              threadId: harness.threadId,
+              providerThread: harness.providerThread,
+              now,
+              attemptId: RunAttemptId.make(`attempt-z3-budget-reuse-${ordinal}`),
+              providerTurnOrdinal: ordinal,
+              text: "Continue.",
+              attachments: [],
+              modelSelection: { ...CLAUDE_TEST_MODEL_SELECTION, model: "claude-opus-5-5" },
+            }),
+          );
+          const usage = { ...zeroUsage, input_tokens: 1_000, output_tokens: 75 };
+          yield* Queue.offer(
+            harness.sdkMessages,
+            usageSnapshotFrame(
+              `msg_reuse_${ordinal}`,
+              `00000000-0000-4000-8000-00000000080${ordinal}`,
+              usage,
+            ),
+          );
+          yield* Queue.offer(
+            harness.sdkMessages,
+            makeResultFrame({
+              uuid: `00000000-0000-4000-8000-00000000081${ordinal}`,
+              result: "Done.",
+            }),
+          );
+          assert.equal((yield* Queue.take(harness.terminalReceipts)).status, "completed");
+        });
+
+      yield* turn(1);
+      const firstOptions = harness.getOpenedOptions();
+      assert.equal(firstOptions?.env?.CLAUDE_CODE_AUTO_COMPACT_WINDOW, opened);
+      yield* fileSystem.writeFileString(settingsPath, after);
+      yield* turn(2);
+      assert.strictEqual(harness.getOpenedOptions(), firstOptions);
+      assert.deepEqual(
+        harness.events.flatMap((event) =>
+          event.type === "provider_turn.updated" && event.providerTurn.tokenUsage
+            ? [event.providerTurn.tokenUsage.autoCompactThreshold]
+            : [],
+        ),
+        thresholds,
+      );
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
   describe("warm process after the session changed outside T3", () => {
     const firstReply = "00000000-0000-4000-8000-000000000c01";
     const secondReply = "00000000-0000-4000-8000-000000000c02";
@@ -10601,6 +10835,55 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         assert.deepEqual(harness.permissionModeChanges, []);
         assert.deepEqual(harness.liveSelectionChanges, []);
       }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect("opens scheduled runs without background tasks and reopens for a person", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeWakeHarnessWithOptions({ freshQueueOnReopen: true });
+      const now = yield* DateTime.now;
+      const turn = (
+        ordinal: number,
+        message: Partial<ProviderAdapter.ProviderAdapterV2TurnInput["message"]>,
+      ) => {
+        const input = makeClaudeTestTurnInput({
+          threadId: harness.threadId,
+          providerThread: harness.providerThread,
+          now,
+          attemptId: RunAttemptId.make(`attempt-claude-scheduled-${ordinal}`),
+          providerTurnOrdinal: ordinal,
+          text: "Check the fleet.",
+          attachments: [],
+        });
+        return harness.runtime.startTurn({ ...input, message: { ...input.message, ...message } });
+      };
+      const finish = (uuid: string) =>
+        Effect.gen(function* () {
+          const sdk = harness.processQueues.at(-1)!;
+          yield* Queue.offer(sdk, makeResultFrame({ uuid, result: "Done." }));
+          yield* Queue.take(harness.terminalReceipts);
+        });
+
+      yield* turn(1, { scheduledTaskId: ScheduledTaskId.make("task-fleet") });
+      const scheduledOptions = harness.getOpenedOptions();
+      assert.equal(scheduledOptions?.env?.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS, "1");
+      assert.deepEqual(scheduledOptions?.disallowedTools, ["Monitor"]);
+      assert.equal(harness.getOpenedScheduledTaskId(), "task-fleet");
+      yield* finish("00000000-0000-4000-8000-000000000701");
+
+      // A delegated task's result arrives as an agent message and stays on the run's process.
+      yield* turn(2, { createdBy: "agent", creationSource: "server" });
+      assert.strictEqual(harness.getOpenedOptions(), scheduledOptions);
+      yield* finish("00000000-0000-4000-8000-000000000702");
+
+      yield* turn(3, {});
+      const interactiveOptions = harness.getOpenedOptions();
+      assert.notStrictEqual(interactiveOptions, scheduledOptions);
+      assert.equal(interactiveOptions?.resume, WAKE_NATIVE_SESSION);
+      assert.isUndefined(interactiveOptions?.env?.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS);
+      assert.isUndefined(interactiveOptions?.disallowedTools);
+      assert.isUndefined(harness.getOpenedScheduledTaskId());
+      assert.lengthOf(harness.processQueues, 2);
+    }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
   it.effect("preserves typed Claude plans and todos through generic tool completion", () =>

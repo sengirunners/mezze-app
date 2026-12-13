@@ -216,6 +216,11 @@ import * as TriageService from "./triage/TriageService.ts";
 import * as TextGenerators from "./textGeneration/TextGenerators.ts";
 import * as WorkspacePaths from "./workspace/WorkspacePaths.ts";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
+import * as ZmKeyGroups from "./zm/keyGroups/KeyGroups.ts";
+import * as ZmCodexAccounts from "./zm/codexAccounts/CodexAccounts.ts";
+import * as ZmDoor from "./zm/door/Door.ts";
+import * as ZmKeptWorktrees from "./zm/keptWorktrees/KeptWorktrees.ts";
+import * as ZmReportJudgementStore from "./zm/ReportJudgementStore.ts";
 import * as SecretCheck from "./secrets/SecretCheck.ts";
 import * as ServerConfigModule from "./config.ts";
 import * as Keybindings from "./keybindings.ts";
@@ -1611,6 +1616,14 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(BuiltInDrivers.SourceControlDrivers)({ kinds: [], loaded: () => [] }),
   Layer.mock(DocumentText.DocumentText)({}),
   Layer.mock(ServerSecretStore.ServerSecretStore)({}),
+  Layer.mock(ZmKeyGroups.KeyGroups)({}),
+  Layer.mock(ZmCodexAccounts.CodexAccounts)({}),
+  Layer.mock(ZmDoor.ZmDoor)({}),
+  Layer.mock(ZmKeptWorktrees.KeptWorktrees)({}),
+  Layer.succeed(ZmReportJudgementStore.ReportJudgementStore)({
+    load: Effect.succeed([]),
+    save: () => Effect.void,
+  }),
   Layer.mock(SecretCheck.SecretCheck)({}),
   Layer.mock(WorkspacePaths.WorkspacePaths)({}),
   Layer.mock(TraceDiagnostics.TraceDiagnostics)({}),

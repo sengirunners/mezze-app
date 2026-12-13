@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "activeAccountNumber": 2,
+  "accounts": [
+    {
+      "number": 1,
+      "email": "work@example.com",
+      "organizationName": "Example Org",
+      "organizationUuid": "00000000-0000-0000-0000-000000000001",
+      "isOrganization": true,
+      "active": false,
+      "usageStatus": "ok",
+      "alias": "work",
+      "loginExpiresAt": "2026-12-04T17:19:12Z",
+      "usage": {
+        "fiveHour": { "pct": 0.0, "resetsAt": null, "countdown": "", "clock": "" },
+        "sevenDay": {
+          "pct": 98.0,
+          "resetsAt": "2026-11-06T13:59:59.591683+00:00",
+          "countdown": "1d 8h",
+          "clock": "Nov 6 05:59",
+          "expectedPct": 80.5,
+          "aheadOfPace": true,
+          "willLastToReset": false
+        },
+        "scoped": [{ "pct": 56.0, "name": "Fable" }]
+      },
+      "usageFetchedAt": "2026-11-05T05:18:40Z",
+      "usageAgeSeconds": 570.0
+    },
+    {
+      "number": 2,
+      "email": "personal@example.com",
+      "organizationName": "",
+      "organizationUuid": "",
+      "isOrganization": false,
+      "active": true,
+      "disabled": true,
+      "usageStatus": "relogin_required",
+      "usage": null,
+      "lastError": "refresh token rejected"
+    }
+  ]
+}

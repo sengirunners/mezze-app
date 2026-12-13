@@ -1,84 +1,85 @@
 # FAQ
 
-## Is T3 Code a harness?
+## Is the Mezze app a harness?
 
-No. A harness turns an LLM into an agent (tools, execution loop, and results)—like Claude Code's Agent SDK or Codex App Server. T3 Code drives those harnesses through one fast interface; it does not work without at least one installed agent.
+No. A harness is what turns an LLM into an agent: it gives the model tools, a way to call them, runs them, and hands the results back. Claude Code is an interface (the terminal UI, the Code tab in the desktop app) plus a harness underneath (the Anthropic Agent SDK). Codex is the same split: the app plus the Codex App Server. The Mezze app uses those harnesses. It is not one, and it does not work without one.
 
-Bring your own: Claude Code, Codex, Grok Build, OpenCode, Google Antigravity, Kiro, Pi, Muse Code, fx, or any [ACP agent](./providers-acp.md). See [Provider setup](./install.md#providers). (Longer read: [What is a harness?](https://t3.gg/blog/post/what-is-a-harness))
+Bring your own: Claude Code, Codex, Grok Build, OpenCode, Google Antigravity, Kiro, Pi, Muse Code, or fx. [Provider setup](./install.md#providers)
 
-## Why use T3 Code instead of Claude Code or the Codex app?
+## Why use the Mezze app instead of Claude Code or the Codex app?
 
-- **Bring your own subscription**: Use Claude, Codex, and every other agent you already have installed in one place.
-- **Remote-first**: Run `t3 up` on any box and drive it from anywhere.
-- **Native mobile app**: Approve steps, review PRs, and steer threads from iOS and Android.
-- **Open source (MIT)**: Fork the source code under your own branding if you ever want something different.
+It puts the agents you already use behind one interface, and it is one client of [Mezze](https://github.com/sengirunners/mezze). What you get:
 
-## Can I use T3 Code with my Claude Code subscription?
+- Bring your own subscription: Claude, Codex, and whatever else you already have installed.
+- Remote: your agents run on one machine and you drive them from another over a local network, Tailscale or SSH. [Remote access](./remote-access.md)
+- A phone app, built from source for now.
+- With `zm` installed, work items, decisions, team chat and automations from Mezze.
+- Open source (MIT). If we go the wrong direction, fork it.
+
+[Install](./install.md)
+
+## Can I use the Mezze app with my Claude Code subscription?
 
 Yes.
 
-## How much does T3 Code cost?
+## How much does the Mezze app cost?
 
-Nothing. You pay your own model/agent providers. T3 Connect is free for up to 3 connected host machines per account (phones and browsers don't count). You can also self-host or use LAN/Tailscale.
+Nothing. It is free and open source (MIT), and you bring your own subscription. You still pay your provider like you already do.
 
-## Can I fork or redistribute T3 Code?
+## Can I connect more than 3 machines?
 
-Yes, for the source code. The [MIT License](https://github.com/pingdotgg/t3code/blob/main/LICENSE) covers source code only—not T3 Code's trademarks, name, wordmark, logos, or icons. Any public fork or build must use its own branding and clearly state that it is unofficial and not affiliated with T3 Tools, Inc. See [TRADEMARK.md](https://github.com/pingdotgg/t3code/blob/main/TRADEMARK.md).
-
-## Can I connect more than 3 machines with T3 Connect?
-
-Yes. Link a paid T3 Chat account from your account menu → **T3 Chat → Link T3 Chat**: T3 Chat Pro raises the limit to 10 machines, and Premier raises it to 100. See [More machines with T3 Chat](./remote-access.md#more-machines-with-t3-chat).
+The 3, 10 and 100 machine limits you may read about belong to T3 Connect and T3 Chat, T3 Tools' hosted services, which are off in this build. Machines you reach over a local network, Tailscale or SSH are not counted by them. [Remote access](./remote-access.md)
 
 ## Why is my Claude 5-hour limit draining so fast?
 
-Since v0.1.7, Claude in T3 Code drains your 5-hour limit at the same rate as Claude Code directly (an earlier Anthropic Agent SDK discrepancy has been resolved). If you still see it, [update T3 Code](./updating.md) on the machine running your agents.
+It shouldn't. The Mezze app drives Claude through Anthropic's Agent SDK, and Anthropic's 5h meter used to charge Agent SDK usage about 1.7x more than using Claude Code directly. Weekly limits were never affected. Upstream fixed it in v0.1.7, and this app includes that change: Claude in the Mezze app drains your 5h limit at the same rate as Claude Code. Still seeing it? [Update the Mezze app](./updating.md) on the machine that runs your agents.
 
-## How do I use T3 Code remotely?
+## How do I use the Mezze app remotely?
 
-Your agents run wherever the T3 Code server runs (desktop, server, or VPS). Run `t3 up` on that machine and connect via T3 Connect, LAN, Tailscale, or [app.t3.codes](https://app.t3.codes). See [Remote access](./remote-access.md).
+Your agents run wherever the Mezze app runs: your desktop, a server, a VPS. Run `t3 up --lan` on that machine, then pair another device over your local network, or use Tailscale or SSH. T3 Connect, T3 Tools' relay, and its hosted web app are off in this build. [Remote access](./remote-access.md)
 
-## How do I use T3 Code on my phone?
+## How do I use the Mezze app on my phone?
 
-Install the [iOS](https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824) or [Android](https://play.google.com/store/apps/details?id=com.t3tools.t3code) app and connect it to your computer with T3 Connect or a pairing link. The phone is a remote control—your host computer runs the agents and must stay on. See [Mobile app](./install.md#mobile-app) and [Remote access](./remote-access.md).
+There is no App Store or Google Play listing yet. Build the phone app from `apps/mobile` (see [Install](./install.md#mobile-app)), then pair it with your computer using a pairing link. The phone is a remote. Your computer does the work and needs to stay on. [Remote access](./remote-access.md)
 
-## Why does T3 Connect keep disconnecting?
+## Is T3 Connect available?
 
-Open **Settings → Environments**, select the machine, and choose **Details**—the first failed check identifies the cause. See [T3 Connect troubleshooting](./t3-connect-troubleshooting.md). Tailscale also works great as a direct fallback.
+No. T3 Connect, the T3 account and T3 Chat are services T3 Tools hosts, and the Mezze app does not use them. Their pages say so where they apply. [T3 Connect](./t3-connect-troubleshooting.md)
 
 ## Will I get banned for using my subscription?
 
-No. T3 Code stays within the TOS of Claude Code, Codex, Google Antigravity, Grok Build, and official ACP bindings.
+The app runs each provider's own CLI or official bindings under your own login: Claude Code through Anthropic's Agent SDK, Codex through the Codex App Server, and the others through their official ACP bindings. We cannot speak for a provider's terms of service; read theirs before you rely on a subscription.
 
 ## Can I add a bunch of accounts for one provider?
 
-T3 Code intentionally does not include an automatic multi-account switcher to avoid risking provider TOS bans. Adding a separate work/personal account is supported ([Codex](./providers-codex.md#use-multiple-accounts), [Claude](./providers-claude.md#multiple-accounts-and-presets)). For larger pools managed externally (e.g. via [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI)), T3 Code can display pooled limits under Usage ([Connect a hub](./usage.md#connect-a-cliproxyapi-hub)).
+The app is not built to manage a pile of accounts, and an auto-switcher could put your accounts at risk under a provider's terms.
+
+A separate work account is fine. Setup for two: [Codex](./providers-codex.md#use-multiple-accounts) · [Claude](./providers-claude.md#separate-accounts-or-configurations). For a bigger pool, manage them outside the Mezze app with a self-hosted proxy like [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI). After you set up a hub, the Mezze app can show its pooled limits under Usage. [Connect a hub](./usage.md#connect-a-cliproxyapi-hub)
 
 ## Can I use an API key or OpenRouter instead of a subscription?
 
-Yes. Add another provider instance in **Settings → Providers** with its own environment variables and endpoint (your subscription setup stays untouched). See [OpenRouter for Claude](./providers-claude.md#openrouter-and-local-routers) and [Providers](./install.md#providers).
+Yes. Add another provider instance in Settings and give it its own keys and endpoint. Claude has a full OpenRouter recipe. Your subscription setup stays untouched. [OpenRouter](./providers-claude.md#openrouter) · [Provider instances](./install.md#providers)
 
-## Does T3 Code support local models?
+## Does the Mezze app support local models?
 
-No. T3 Code focuses on frontier coding agents.
+It has no provider of its own for local models. It drives the providers listed under [Provider setup](./install.md#providers).
 
-## Does my code go to T3 servers?
+## Does my code leave my machine?
 
-No. Code and prompts go directly from your machine to your chosen provider. With T3 Connect, traffic travels over a Cloudflare tunnel (`cloudflared` on your machine); T3's relay coordinates the link without proxying your HTTP/WebSocket sessions.
-
-T3 Code sends basic product usage events (provider, model, token totals—no prompts or file contents). Disable with `T3CODE_TELEMETRY_ENABLED=false` or `DO_NOT_TRACK=1`. See [Product usage data](./telemetry.md).
+Your code and prompts go from your machine to your provider (Anthropic, OpenAI, etc.). Nothing goes to T3 Tools: its hosted services are off, and this build sends no product usage events by default. [Telemetry](./telemetry.md)
 
 ## Worktrees are eating my disk. How do I clean them up?
 
-Enable automatic cleanup or run **Delete now** in **Settings → Worktrees → Cleanup**. See [Storage cleanup](./project-settings.md#storage-cleanup).
+Open **Settings → Worktrees → Cleanup** and turn on automatic worktree cleanup. You can also run it now from there. Worktrees add up fast. [Storage cleanup](./project-settings.md#storage-cleanup)
 
 ## Is there voice input?
 
-Yes—on-device speech on iOS, Android, and macOS 26+ desktop, or via a paired environment on web/desktop/mobile. See [Voice input](./voice-input.md).
+Yes. On iPhone and Android, dictation uses on-device speech by default, with the option to use a paired environment. On macOS 26 or later, desktop users can choose Apple Speech directly under **On this Mac** or choose an environment. Web and other desktop users can enable dictation by choosing an environment. The transcript goes into your draft for review. See [Voice input](./voice-input.md).
 
 ## Does it work on Windows, Mac, and Linux?
 
-Yes, all three (desktop app and CLI). Note: there is no standalone `t3` binary for Intel Macs (use the desktop app there), and Windows users can also run agents inside WSL. See [Install](./install.md).
+macOS and Linux are the platforms we run. There are no builds to download yet, so you build the app from source; the Windows targets come from upstream and are not tested. Windows users can also run agents inside WSL. [Install](./install.md)
 
 ## Why is my provider not showing up?
 
-Usually the provider CLI is not installed, not signed in, or not on the `PATH` of the **server machine** (especially with version managers). Authenticate on the server machine first (e.g. `codex login` or `claude auth login`) and set **Binary path** in **Settings → Providers** if needed.
+Almost always, the CLI is not installed or not on the `PATH` of the machine that runs the server. (Not your phone. The computer.) Log in on that machine first, like `codex login` or `claude auth login`. Still missing? Point **Binary path** at it in provider settings. Version managers often cause this. [Provider setup](./install.md#providers)

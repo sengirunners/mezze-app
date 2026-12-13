@@ -24,6 +24,7 @@ import {
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as Hex from "effect/encoding/Hex";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -72,8 +73,7 @@ export class PeerLinkRequests extends Context.Service<
     ) => Effect.Effect<OrchestratorMcpEnvironmentLinkResult, OrchestratorMcpFailure>;
     /**
      * Answers a pending card and tells the agent. Linking uses the pairing
-     * code once; a link the other environment refuses closes the card as
-     * failed, with its reason.
+     * code once; a refused link keeps the card pending with its last failure.
      */
     readonly answer: (
       input: PeerLinkRequestAnswerInput,
@@ -300,7 +300,7 @@ const make = Effect.gen(function* () {
   /** Links the machine the user picked, or finds the link they chose to keep. */
   const answerOutcome = (
     answer: PeerLinkRequestAnswerInput["answer"],
-  ): Effect.Effect<LinkRequestOutcome> => {
+  ): Effect.Effect<LinkRequestOutcome, PeerLinkError> => {
     switch (answer.type) {
       case "decline":
         return Effect.succeed({ linkStatus: "declined" });
@@ -319,9 +319,6 @@ const make = Effect.gen(function* () {
               onSome: (linked) => Effect.succeed(linkedOutcome(linked)),
             }),
           ),
-          Effect.catch((error) =>
-            Effect.succeed<LinkRequestOutcome>({ linkStatus: "failed", failure: error.message }),
-          ),
         );
       case "link": {
         const [url, ...alternateUrls] = answer.urls;
@@ -336,12 +333,7 @@ const make = Effect.gen(function* () {
               : { expectedEnvironmentId: answer.environmentId }),
             ...(answer.label === undefined ? {} : { expectedLabel: answer.label }),
           })
-          .pipe(
-            Effect.map(linkedOutcome),
-            Effect.catch((error) =>
-              Effect.succeed<LinkRequestOutcome>({ linkStatus: "failed", failure: error.message }),
-            ),
-          );
+          .pipe(Effect.map(linkedOutcome));
       }
     }
   };
@@ -380,7 +372,32 @@ const make = Effect.gen(function* () {
               linkStatus: "failed",
               failure: "This request is from before an update. Ask for the link again.",
             }
-          : yield* answerOutcome(input.answer);
+          : yield* answerOutcome(input.answer).pipe(
+              Effect.catch((error) =>
+                Effect.gen(function* () {
+                  const attempt = yield* random.randomBytes(16);
+                  yield* lifecycleLocks
+                    .withLock(
+                      input.threadId,
+                      record(
+                        card,
+                        { linkStatus: "pending", failure: error.message },
+                        CommandId.make(`link-request:${card.id}:attempt:${Hex.encode(attempt)}`),
+                      ),
+                    )
+                    .pipe(
+                      Effect.mapError(
+                        (cause) => new PeerLinkRequestError({ reason: "record_failed", cause }),
+                      ),
+                    );
+                  return yield* new PeerLinkRequestError({
+                    reason: "link_failed",
+                    failure: error.message,
+                    cause: error,
+                  });
+                }),
+              ),
+            );
       // If Stop closed the card while linking, the card keeps that; the link
       // itself stands and Settings lists it.
       yield* lifecycleLocks.withLock(
@@ -388,7 +405,9 @@ const make = Effect.gen(function* () {
         Effect.flatMap(answerLocks.activeKeys, (answering) =>
           record(
             card,
-            outcome,
+            outcome.linkStatus === "declined" && card.failure !== undefined
+              ? { ...outcome, failure: card.failure }
+              : outcome,
             CommandId.make(`link-request:${card.id}:${outcome.linkStatus}`),
             {
               messageId: MessageId.make(`message:link-request:${card.id}`),
@@ -454,7 +473,7 @@ const linkTarget = (card: Pick<LinkRequestItem, "url" | "environmentId">) =>
  * to do next. It carries the outcome only, never the pairing code.
  */
 const outcomeNotice = (
-  card: Pick<LinkRequestItem, "url" | "environmentId">,
+  card: Pick<LinkRequestItem, "url" | "environmentId" | "failure">,
   outcome: LinkRequestOutcome,
 ): Omit<LinkRequestWake, "messageId"> => {
   const target = linkTarget(card);
@@ -481,7 +500,10 @@ const outcomeNotice = (
       };
     default:
       return {
-        text: `The user declined to link ${target}.`,
+        text:
+          card.failure === undefined
+            ? `The user declined to link ${target}.`
+            : `The user declined after it failed: ${card.failure} (linking ${target}).`,
         notification: {
           source: { kind: "background_task" },
           outcome: "cancelled",

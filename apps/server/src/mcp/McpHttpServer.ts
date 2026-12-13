@@ -121,6 +121,11 @@ import {
   DeviceStandardToolkit,
 } from "./toolkits/device/tools.ts";
 import * as HtmlHandlers from "./toolkits/html/handlers.ts";
+import * as ZmAutomationsMcp from "../zm/automations/mcp.ts";
+import * as ZmBrowserMcp from "../zm/browser/mcp.ts";
+import * as ZmDecisionsMcp from "../zm/decisions/mcp.ts";
+import * as ZmCloudRunsMcp from "../zm/cloudRuns/mcp.ts";
+import * as ZmRunnersMcp from "../zm/runners/mcp.ts";
 import { MessageToolkit } from "./toolkits/message/tools.ts";
 import * as MessageHandlers from "./toolkits/message/handlers.ts";
 import { HtmlPreviewTool, HtmlPreviewToolkit, HtmlRenderToolkit } from "./toolkits/html/tools.ts";
@@ -1950,7 +1955,14 @@ export const layerMilestoneEvents = Layer.effectDiscard(
 );
 
 export const layer = layerMcpTransport(
-  Layer.mergeAll(layerTools, layerToolSearch, layerMilestoneEvents).pipe(
-    Layer.provide(ToolFailures.layer),
-  ),
+  Layer.mergeAll(
+    layerTools,
+    layerToolSearch,
+    layerMilestoneEvents,
+    toolkitRegistration(ZmAutomationsMcp.ZmAutomationsToolkit, ZmAutomationsMcp.layer),
+    toolkitRegistration(ZmBrowserMcp.ZmBrowserToolkit, ZmBrowserMcp.layer),
+    toolkitRegistration(ZmDecisionsMcp.ZmDecisionsToolkit, ZmDecisionsMcp.layer),
+    toolkitRegistration(ZmRunnersMcp.ZmRunnersToolkit, ZmRunnersMcp.layer),
+    toolkitRegistration(ZmCloudRunsMcp.ZmCloudRunsToolkit, ZmCloudRunsMcp.layer),
+  ).pipe(Layer.provide(ToolFailures.layer)),
 );

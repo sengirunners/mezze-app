@@ -1,4 +1,6 @@
 import { ChatGptUsageButton } from "../settings/ChatGptUsageButton";
+import { ZmUsageBreakdown } from "../../zm/ZmUsageBreakdown";
+import { ZmUsageCostShape } from "../../zm/ZmUsageCostShape";
 import { usesChatGptSharing } from "@t3tools/shared/usageLimits";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { useAtomValue } from "@effect/atom-react";
@@ -1113,6 +1115,8 @@ function UsageOverview({
           </div>
         )}
       </section>
+      {metric === "cost" ? <ZmUsageCostShape merged={merged} /> : null}
+      <ZmUsageBreakdown window={shownWindow} />
     </div>
   );
 }

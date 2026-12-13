@@ -26,6 +26,17 @@ vi.mock(import("~/state/server"), async () => {
   } as never;
 });
 
+// zm: the Claude cloud group reads thread state this test does not mock; it offers nothing here.
+vi.mock(
+  import("~/zm/cloudRunOn/ZmCloudRunOn"),
+  () =>
+    ({
+      useZmCloudRunOn: () => undefined,
+      ZmCloudRunIcon: () => null,
+      ZmCloudRunSelectGroup: () => null,
+    }) as never,
+);
+
 vi.mock(
   import("~/connection/catalog"),
   () =>

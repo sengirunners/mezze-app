@@ -246,7 +246,7 @@ const setUp = Effect.fn("cli.up")(function* (flags: {
   if (before.connect === null && Option.getOrElse(flags.connect, () => false)) {
     return yield* new CliError.UserError({
       cause: "connect",
-      userMessage: "T3 Connect is unavailable in this build.",
+      userMessage: "`--connect` is unavailable in this build.",
     });
   }
 
@@ -460,42 +460,52 @@ const setUp = Effect.fn("cli.up")(function* (flags: {
   );
 });
 
-export const upCommand = Command.make("up", {
-  ...projectLocationFlags,
-  connect: Flag.Boolean("connect").pipe(
-    Flag.withDescription(
-      "Allow access through T3 Connect with your T3 account. Turn off with --no-connect.",
-    ),
-    Flag.optional,
+const connectFlag = Flag.Boolean("connect").pipe(
+  Flag.withDescription(
+    "Allow access through T3 Connect with your T3 account. Turn off with --no-connect.",
   ),
-  lan: Flag.Boolean("lan").pipe(
-    Flag.withDescription(
-      "Allow LAN and tailnet connections. Anyone there can reach the port; a pairing code is the only lock. Turn off with --no-lan.",
-    ),
-    Flag.optional,
-  ),
-  yes: Flag.Boolean("yes").pipe(
-    Flag.withDescription(
-      "Ask nothing. Keep the access settings; a new machine gets T3 Connect. A restart stops running agent turns.",
-    ),
-    Flag.withDefault(false),
-  ),
-  headless: headlessFlag,
-}).pipe(
-  Command.withShortDescription("Set up remote access and the T3 Code background service."),
-  Command.withDescription(
-    "Set up remote access and the T3 Code background service. Access flags skip the question, and routes not named keep their settings. Without a terminal, a needed restart runs without asking and stops running agent turns.",
-  ),
-  Command.withExamples([
-    { command: "t3 up", description: "Choose remote access." },
-    { command: "t3 up --connect", description: "Turn on T3 Connect. Keep other settings." },
-    { command: "t3 up --lan", description: "Allow LAN access with pairing codes." },
-    { command: "t3 up --no-lan", description: "Stop LAN access." },
-    { command: "t3 up --yes", description: "Take the defaults with no questions." },
-    { command: "t3 status --json", description: "Read the settings from a script." },
-  ]),
-  Command.withHandler((flags) => runCloudCommand(flags, setUp(flags), { quietLogs: true })),
+  Flag.optional,
 );
+
+// With hosted services off the flag still parses, so `setUp` can say why, but help does not list it.
+export const makeUpCommand = ({ cloudEnabled = hasCloudPublicConfig } = {}) =>
+  Command.make("up", {
+    ...projectLocationFlags,
+    connect: cloudEnabled ? connectFlag : Flag.withHidden(connectFlag),
+    lan: Flag.Boolean("lan").pipe(
+      Flag.withDescription(
+        "Allow LAN and tailnet connections. Anyone there can reach the port; a pairing code is the only lock. Turn off with --no-lan.",
+      ),
+      Flag.optional,
+    ),
+    yes: Flag.Boolean("yes").pipe(
+      Flag.withDescription(
+        cloudEnabled
+          ? "Ask nothing. Keep the access settings; a new machine gets T3 Connect. A restart stops running agent turns."
+          : "Ask nothing. Keep the access settings. A restart stops running agent turns.",
+      ),
+      Flag.withDefault(false),
+    ),
+    headless: headlessFlag,
+  }).pipe(
+    Command.withShortDescription("Set up remote access and the T3 Code background service."),
+    Command.withDescription(
+      "Set up remote access and the T3 Code background service. Access flags skip the question, and routes not named keep their settings. Without a terminal, a needed restart runs without asking and stops running agent turns.",
+    ),
+    Command.withExamples([
+      { command: "t3 up", description: "Choose remote access." },
+      ...(cloudEnabled
+        ? [{ command: "t3 up --connect", description: "Turn on T3 Connect. Keep other settings." }]
+        : []),
+      { command: "t3 up --lan", description: "Allow LAN access with pairing codes." },
+      { command: "t3 up --no-lan", description: "Stop LAN access." },
+      { command: "t3 up --yes", description: "Take the defaults with no questions." },
+      { command: "t3 status --json", description: "Read the settings from a script." },
+    ]),
+    Command.withHandler((flags) => runCloudCommand(flags, setUp(flags), { quietLogs: true })),
+  );
+
+export const upCommand = makeUpCommand();
 
 export const connectCommand = Command.make("connect", {
   ...projectLocationFlags,

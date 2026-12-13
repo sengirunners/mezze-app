@@ -46,6 +46,7 @@ import { vcsEnvironment } from "../../state/vcs";
 import { resolveDefaultWorktreeBaseBranch } from "../BranchToolbar.logic";
 import { seedDraftModelSelection } from "../../lib/seedDraftModelSelection";
 import { draftFanoutSelectionsAtom } from "./chatViewSend";
+import { zmLeaveCloudRun } from "~/zm/cloudRunOn/ZmCloudRunOn";
 
 interface DraftEnvironmentRoutingInput {
   readonly draftId: DraftId | null;
@@ -428,6 +429,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
       });
       return;
     }
+    zmLeaveCloudRun(draftId);
     environmentChangeRef.current?.controller.abort();
     environmentChangeRef.current = null;
     setBusyEnvironmentChange(null);
@@ -461,6 +463,7 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
       (env) => env.environmentId === nextEnvironmentId,
     );
     if (!target) return;
+    if (zmLeaveCloudRun(draftId, target.environmentId === originalDraft.environmentId)) return;
     environmentChangeRef.current?.controller.abort();
     const request = {
       controller: new AbortController(),

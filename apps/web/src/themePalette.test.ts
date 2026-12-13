@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
+  applyThemePalette,
   getThemeColorsForMode,
   getThemeModes,
+  GROVE_THEME,
   getCustomThemes,
   getStoredCustomThemeCollection,
   invalidateCustomThemes,
@@ -119,6 +121,116 @@ describe("theme files", () => {
       const [warnRed, warnGreen, warnBlue] = channels(colors.warning);
       expect(warnRed).toBeGreaterThan(warnBlue);
       expect(warnGreen).toBeGreaterThan(warnBlue);
+    }
+  });
+
+  it("round-trips shape and motion tokens and rejects values that are not one CSS value", () => {
+    const file = {
+      version: THEME_FILE_VERSION,
+      name: "Squared",
+      appearance: "dark",
+      colors: { canvas: "#101010" },
+    } as const;
+    expect(parseThemeFile(file)).not.toHaveProperty("tokens");
+    expect(JSON.parse(serializeThemeFile(parseThemeFile(file)))).not.toHaveProperty("tokens");
+
+    const theme = parseThemeFile({
+      ...file,
+      tokens: { radius: " 0.125rem ", motionEasing: "linear", fontMono: '"Iosevka", monospace' },
+    });
+    expect(theme.tokens).toEqual({
+      radius: "0.125rem",
+      motionEasing: "linear",
+      fontMono: '"Iosevka", monospace',
+    });
+    expect(parseThemeFile(JSON.parse(serializeThemeFile(theme))).tokens).toEqual(theme.tokens);
+
+    for (const tokens of [
+      { radius: "0; color: red" },
+      { radius: "0} body {" },
+      { fontSans: "x".repeat(201) },
+      { spacing: "" },
+      { spacing: 4 },
+      { shadow: "none" },
+      "0.25rem",
+    ]) {
+      expect(() => parseThemeFile({ ...file, tokens })).toThrow();
+    }
+  });
+
+  it("reads terminal ANSI roles and fills missing ones from the appearance", () => {
+    const theme = parseThemeFile({
+      version: THEME_FILE_VERSION,
+      name: "Ansi",
+      appearance: "light",
+      colors: { terminalAnsiBrightCyan: "hsl(190 70% 50%)" },
+    });
+
+    expect(theme.colors.terminalAnsiBrightCyan).toMatch(/^oklch\(/);
+    // ANSI roles missing from the file fall back to the appearance's default palette.
+    expect(themeColorToHex(theme.colors.terminalAnsiBlack)).toBe("#000000");
+    expect(themeColorToHex(theme.colors.terminalAnsiGreen)).toBe("#107c10");
+  });
+
+  it("sets a theme's tokens on the root and removes them when switching away", () => {
+    const squared = parseThemeFile({
+      version: THEME_FILE_VERSION,
+      id: "squared",
+      name: "Squared",
+      appearance: "dark",
+      colors: { canvas: "#101010" },
+      tokens: { radius: "0", motionDuration: "80ms", fontSans: "Georgia, serif" },
+    });
+    const properties = new Map<string, string>();
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: (key: string) =>
+          key === CUSTOM_THEMES_STORAGE_KEY ? JSON.stringify([squared]) : null,
+      },
+    });
+    vi.stubGlobal("document", {
+      documentElement: {
+        dataset: {},
+        style: {
+          setProperty: (name: string, value: string) => properties.set(name, value),
+          removeProperty: (name: string) => properties.delete(name),
+        },
+      },
+    });
+    invalidateCustomThemes();
+    const tokenVariables = [
+      "--radius",
+      "--spacing",
+      "--default-transition-duration",
+      "--default-transition-timing-function",
+      "--app-theme-font-sans",
+      "--app-theme-font-mono",
+    ];
+    const appliedTokens = () =>
+      Object.fromEntries(
+        tokenVariables.flatMap((name) =>
+          properties.has(name) ? [[name, properties.get(name)]] : [],
+        ),
+      );
+    try {
+      applyThemePalette("squared", "dark");
+      expect(appliedTokens()).toEqual({
+        "--radius": "0",
+        "--default-transition-duration": "80ms",
+        "--app-theme-font-sans": "Georgia, serif",
+      });
+      // The user's Appearance font owns --font-sans; the theme's font sits beneath it.
+      expect(properties.has("--font-sans")).toBe(false);
+
+      applyThemePalette(GROVE_THEME.id, "dark");
+      expect(appliedTokens()).toEqual({});
+
+      applyThemePalette("squared", "dark");
+      applyThemePalette("system", "dark");
+      expect(appliedTokens()).toEqual({});
+    } finally {
+      vi.unstubAllGlobals();
+      invalidateCustomThemes();
     }
   });
 

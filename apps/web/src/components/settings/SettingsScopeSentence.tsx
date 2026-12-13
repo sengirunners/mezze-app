@@ -60,6 +60,7 @@ import {
   settingsScopeProjectMachines,
 } from "./settingsScopeAxis";
 import { useRenderedSettingsPathname } from "./useRenderedSettingsPathname";
+import { useZmDockedSettingsPath } from "../../zm/settingsDock/dockedSettingsPath";
 
 export const SETTINGS_DEVICE_ONLY_PATHS: ReadonlySet<string> = new Set([
   "/settings/general",
@@ -84,7 +85,8 @@ interface SettingsScopeMenuProps {
 
 export function SettingsScopeSentence() {
   const scope = useOptionalSettingsScope();
-  const pathname = useRenderedSettingsPathname();
+  const renderedPathname = useRenderedSettingsPathname();
+  const pathname = useZmDockedSettingsPath() ?? renderedPathname;
   const { environments } = useEnvironments();
   if (scope === null || SETTINGS_DEVICE_ONLY_PATHS.has(pathname)) return null;
   const props: SettingsScopeMenuProps = {

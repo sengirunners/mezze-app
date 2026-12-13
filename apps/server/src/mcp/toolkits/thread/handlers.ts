@@ -33,6 +33,7 @@ import * as ScheduledTasks from "../../../scheduledTasks/ScheduledTaskService.ts
 import { queuedRunsInDeliveryOrder } from "../../../orchestration-v2/QueuedRunOrder.ts";
 import { rejectionText } from "../../../orchestration-v2/runOutput.ts";
 import { ThreadToolkit } from "./tools.ts";
+import * as ZmHandOff from "../../../zm/handoff/handOff.ts";
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 const MARK = /^\p{M}/u;
@@ -266,8 +267,18 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
       (input) =>
         Effect.gen(function* () {
           const sourcePoint = input.sourcePoint ?? { type: "latest_stable" as const };
-          const { threads, projection } = yield* readThread(input.threadId);
+          const { threads, projection, caller } = yield* readThread(input.threadId);
           const commandId = yield* newCommandId();
+          if (input.seedText !== undefined)
+            return yield* ZmHandOff.handOffThread({
+              action: input.action,
+              threads,
+              source: projection.thread,
+              callerThreadId: caller?.id,
+              commandId,
+              seedText: input.seedText,
+              title: input.title,
+            });
           if (input.action === "merge_back") {
             const targetThreadId = yield* required(input.targetThreadId, "targetThreadId");
             yield* readThread(targetThreadId);

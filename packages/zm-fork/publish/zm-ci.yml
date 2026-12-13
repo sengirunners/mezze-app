@@ -1,0 +1,60 @@
+# Public CI: every job runs on a GitHub-hosted runner with a read-only token and no secrets, so a pull
+# request from a fork is safe to run. Never add pull_request_target or a self-hosted runner here:
+# packages/zm-fork/ci/fork-safe-lint.sh fails the build on either.
+name: zm-ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: zm-ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  # The one check main's branch protection requires is this job, named `gate`: it runs the checks and
+  # reports the verdict itself, so no second job can go missing before it reports. Never rename it.
+  check:
+    name: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Fetch main
+        run: git fetch --no-tags origin main
+      - uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version-file: package.json
+          cache: true
+          run-install: true
+      - name: Install Chromium for web browser tests
+        run: |
+          node apps/web/node_modules/playwright/cli.js install --only-shell chromium
+          browser=$(find "$HOME/.cache/ms-playwright" -name chrome-headless-shell -type f -print -quit)
+          if ldd "$browser" | grep '=> not found'; then
+            node apps/web/node_modules/playwright/cli.js install-deps chromium
+          fi
+      # Electron 44 has no install script; without this, parallel desktop tests race to download it.
+      - name: Ensure Electron runtime is installed
+        run: vp run --filter @t3tools/desktop ensure:electron
+      - name: Brand drift
+        run: node packages/zm-brand/src/brand-drift.ts
+      - name: Fork-safe workflows
+        run: packages/zm-fork/ci/fork-safe-lint.sh .github/workflows
+      - name: zm packages
+        run: vp test run packages/zm-client packages/zm-fork packages/zm-brand apps/web/src/zm
+      - name: Checks for changed files
+        run: vp run check:changed origin/main
+      # Unit tests load modules through Vite's dev loader; only the production chunks show an
+      # import cycle that leaves a value undefined.
+      - name: Web smoke (production bundle in Chromium)
+        run: |
+          vp run --filter @t3tools/web build
+          node packages/zm-fork/src/web-smoke.ts

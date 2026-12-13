@@ -15,7 +15,7 @@ import * as CliError from "effect/cli/CliError";
 import * as NetService from "@t3tools/shared/Net";
 import packageJson from "../package.json" with { type: "json" };
 import { acpMcpBridgeCommand, acpMcpCallCommand } from "./cli/acpMcpBridge.ts";
-import { authCommand } from "./cli/auth.ts";
+import { makeAuthCommand } from "./cli/auth.ts";
 import { environmentCommand } from "./cli/environment.ts";
 import { appCommand } from "./cli/app.ts";
 import { browserCommand } from "./cli/browser.ts";
@@ -26,6 +26,7 @@ import { sharedServerCommandFlags } from "./cli/config.ts";
 import { projectCommand } from "./cli/project.ts";
 import { feedbackCommand } from "./cli/feedback.ts";
 import { threadCommand } from "./cli/thread.ts";
+import { zmCommand } from "./zm/cli.ts";
 import { workflowCommand } from "./cli/workflow.ts";
 import { runDefaultServerCommand, serveCommand, startCommand } from "./cli/server.ts";
 import { updateCommand } from "./cli/update.ts";
@@ -45,7 +46,7 @@ import { servicePreflightCommand } from "./cli/servicePreflight.ts";
 import { themeCommand } from "./cli/theme.ts";
 import { traceCommand } from "./cli/trace.ts";
 import { triageCommand } from "./cli/triage.ts";
-import { connectCommand, statusCommand, upCommand } from "./cli/up.ts";
+import { connectCommand, makeUpCommand, statusCommand } from "./cli/up.ts";
 
 const layerCliRuntime = Layer.mergeAll(
   NodeServices.layer,
@@ -55,7 +56,7 @@ const layerCliRuntime = Layer.mergeAll(
 );
 
 const connectPublicConfigMissingMessage =
-  "T3 Connect commands are unavailable: this build is missing T3 Connect public configuration.";
+  "`t3 connect` is unavailable: this build has no hosted relay.";
 
 class ConnectPublicConfigMissingError extends CliError.UserError {
   override get message() {
@@ -66,7 +67,7 @@ class ConnectPublicConfigMissingError extends CliError.UserError {
 const connectUnavailableCommand = Command.make("connect", {
   command: Argument.String("command").pipe(Argument.variadic),
 }).pipe(
-  Command.withDescription("T3 Connect is unavailable in builds without public configuration."),
+  Command.withDescription("Unavailable in builds without a hosted relay."),
   Command.unlisted,
   Command.withHandler(() =>
     Effect.fail(
@@ -91,20 +92,21 @@ export const makeCli = ({ cloudEnabled = hasCloudPublicConfig } = {}) =>
           Effect.fail(new CliError.ShowHelp({ commandPath: ["t3"], errors: [] })),
         ),
       ),
+      zmCommand,
       acpMcpBridgeCommand,
       acpMcpCallCommand,
       startCommand,
       serveCommand,
       appCommand,
       pairCommand,
-      authCommand,
+      makeAuthCommand({ cloudEnabled }),
       environmentCommand,
       browserCommand,
       projectCommand,
       threadCommand,
       feedbackCommand,
       workflowCommand,
-      upCommand,
+      makeUpCommand({ cloudEnabled }),
       statusCommand,
       serviceCommand,
       updateCommand,

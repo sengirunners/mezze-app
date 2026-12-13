@@ -64,6 +64,7 @@ import {
   toolGroupSummaryIconName,
   workEntryIconName,
 } from "./TimelineWorkEntryRow.logic";
+import { SkinWorkSprite } from "~/zm/skinStage/SkinBanner";
 import { formatWorkingTimerNow } from "./TimelineWorkGroupRows.logic";
 import { useMcpServerIcon } from "./McpServerIconsContext";
 
@@ -417,6 +418,8 @@ export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
           agents ? "min-h-6 items-center" : "h-6 items-baseline px-1",
         )}
       >
+        {/* zm: a played skin's worker loops beside "Working for". */}
+        <SkinWorkSprite size={16} />
         {agents ? (
           <WorkDisclosure
             label={label}

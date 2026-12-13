@@ -1,8 +1,14 @@
+import { t3HostedServices } from "@t3tools/zm-brand/hosted";
+
 import { DEFAULT_HOSTED_APP_URL } from "./connectAuth.ts";
 import { trimMessageText } from "./model.ts";
 import { parseUrl } from "./url.ts";
 
 export const PROMPT_LINK_MAX_PROMPT_LENGTH = 8_000;
+
+/** Z3: only a hosted app opens a prompt link, and T3's is off while its hosted services are. */
+export const promptLinksOpenOn = (origin = DEFAULT_HOSTED_APP_URL) =>
+  t3HostedServices || origin !== DEFAULT_HOSTED_APP_URL;
 
 export interface PromptLinkRepository {
   /** Lower case, as repository keys spell it. */

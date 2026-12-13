@@ -106,7 +106,11 @@ import {
   parseThreadLinkHref,
   threadLinkRefs,
 } from "@t3tools/shared/threadLinks";
-import { PROMPT_LINK_MAX_PROMPT_LENGTH, sanitizeLinkedPrompt } from "@t3tools/shared/promptLinks";
+import {
+  PROMPT_LINK_MAX_PROMPT_LENGTH,
+  promptLinksOpenOn,
+  sanitizeLinkedPrompt,
+} from "@t3tools/shared/promptLinks";
 import { parseWorkflowRunHref } from "@t3tools/shared/workflowRunLinks";
 import {
   parseComposerContextHref,
@@ -531,6 +535,7 @@ function UserMessageCopyButton(props: {
   );
   const linkText = replaceComposerContextReferences(props.text, (reference) => reference.label);
   if (
+    !promptLinksOpenOn() ||
     linkText.length > PROMPT_LINK_MAX_PROMPT_LENGTH ||
     sanitizeLinkedPrompt(linkText).text.length === 0
   ) {

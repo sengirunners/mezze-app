@@ -5,6 +5,7 @@ import {
   resolveNavigationTabOrder,
   type NavigationTab,
 } from "./navigation-tab-order";
+import { Z3_FIRST_TAB } from "../../../zm/zmTabs";
 
 export function resolveWorkspaceTabOrder(saved: readonly unknown[] | undefined) {
   return navigationCustomizationAvailable()
@@ -49,12 +50,13 @@ function emptyTab(): WorkspaceTabState {
 
 /** The list a workspace page belongs to. */
 export function workspaceTabOf(routeName: string | undefined): WorkspaceTab {
+  if (routeName === undefined) return Z3_FIRST_TAB;
   if (routeName === "Issue") return "issues";
   return routeName === "PullRequest" ? "pullRequests" : "threads";
 }
 
 export function initialWorkspaceTabsState(
-  selectedTab: WorkspaceTab = "threads",
+  selectedTab: WorkspaceTab = Z3_FIRST_TAB,
 ): WorkspaceTabsState {
   return {
     selectedTab,

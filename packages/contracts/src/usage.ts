@@ -56,6 +56,24 @@ export const UsageCategoryCost = Schema.Struct({
 });
 export type UsageCategoryCost = typeof UsageCategoryCost.Type;
 
+/** Request context is uncached input plus cache reads plus cache writes; bands split at these edges. */
+export const USAGE_CONTEXT_BAND_EDGES = [100_000, 200_000, 300_000, 400_000] as const;
+
+export const UsageAgentCost = Schema.Struct({
+  main: Schema.Number,
+  subagent: Schema.Number,
+});
+export type UsageAgentCost = typeof UsageAgentCost.Type;
+
+/** By the gap since the same agent's previous request: none, up to 5 minutes, up to 1 hour, longer. */
+export const UsageCacheWriteCauseCost = Schema.Struct({
+  start: Schema.Number,
+  warm: Schema.Number,
+  idle5m: Schema.Number,
+  idle1h: Schema.Number,
+});
+export type UsageCacheWriteCauseCost = typeof UsageCacheWriteCauseCost.Type;
+
 export const UsageBucket = Schema.Struct({
   day: UsageDay,
   hourStart: Schema.optional(TrimmedNonEmptyString),
@@ -75,6 +93,13 @@ export const UsageBucket = Schema.Struct({
   /** Absent from older servers; merges then estimate it from the unpriced record share. */
   unpricedTokens: Schema.optional(NonNegativeInt),
   sessions: NonNegativeInt,
+  /**
+   * Claude only, each absent from older servers. Cost per USAGE_CONTEXT_BAND_EDGES band (one
+   * more entry than edges). Agent and cause costs leave out records read before the marker existed.
+   */
+  contextBandCostUsd: Schema.optional(Schema.Array(Schema.Number)),
+  agentCostUsd: Schema.optional(UsageAgentCost),
+  cacheWriteCauseCostUsd: Schema.optional(UsageCacheWriteCauseCost),
 });
 export type UsageBucket = typeof UsageBucket.Type;
 
@@ -110,6 +135,19 @@ export const UsageSource = Schema.Struct({
   refreshing: Schema.optionalKey(Schema.Literal(true)),
 });
 export type UsageSource = typeof UsageSource.Type;
+
+/** A session among the costliest in the window; a Claude session id is its thread's native id. */
+export const UsageTopSession = Schema.Struct({
+  provider: UsageProviderKind,
+  sourcePath: Schema.optional(TrimmedNonEmptyString),
+  sessionId: TrimmedNonEmptyString,
+  costUsd: Schema.Number,
+  subagentCostUsd: Schema.Number,
+  records: NonNegativeInt,
+  peakContextTokens: NonNegativeInt,
+  lastActiveAt: Schema.String,
+});
+export type UsageTopSession = typeof UsageTopSession.Type;
 
 export const UsagePricingStatus = Schema.Literals(["fresh", "cached", "unavailable"]);
 export type UsagePricingStatus = typeof UsagePricingStatus.Type;
@@ -180,6 +218,7 @@ export const UsageSummary = Schema.Struct({
   scanDurationMs: NonNegativeInt,
   /** The filter the server applied; absent means unfiltered, including servers that predate filters. */
   modelFilter: Schema.optional(UsageModelFilter),
+  topSessions: Schema.optional(ForwardCompatibleArray(UsageTopSession)),
   /** Absent from servers that read every provider without asking. */
   accessRequests: Schema.optional(ForwardCompatibleArray(UsageAccessRequest)),
   /** Content digest of this summary's bucket payload for conditional `ifRevision` re-reads. */

@@ -28,9 +28,10 @@ const TRANSCRIPTION_JSON_REPLY_INSTRUCTION =
   'Return only a JSON object with a single "transcription" string containing the cleaned transcript. This response format overrides any output-format instructions above. Do not include Markdown fences or commentary.';
 
 export type Operation = keyof ProviderTextGeneration;
+export type ClosingOperation = "closingQuestionCheck" | "closingCardDraft" | "closingOwnerJudge";
 
-export interface Request<S extends Schema.Top> {
-  readonly operation: Operation;
+export interface Request<S extends Schema.Top, O extends string = Operation> {
+  readonly operation: O;
   readonly cwd: string;
   readonly prompt: string;
   readonly outputSchema: S;
@@ -56,8 +57,8 @@ export const investigationUnsupported = (operation: Operation, provider: string)
     detail: `${provider} cannot investigate a checkout read-only. Choose another review guide model, or source control writer model when none is set.`,
   });
 
-export type Runner = <S extends Schema.Top>(
-  request: Request<S>,
+export type Runner<O extends string = Operation> = <S extends Schema.Top>(
+  request: Request<S, O>,
 ) => Effect.Effect<S["Type"], TextGenerationError, S["DecodingServices"]>;
 
 export const withoutInvestigation =

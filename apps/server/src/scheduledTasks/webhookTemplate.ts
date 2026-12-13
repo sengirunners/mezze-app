@@ -198,6 +198,7 @@ export function renderWebhookPrompt(
   let framed = false;
   const prompt = template.replace(PLACEHOLDER, (_match, rawExpression: string) => {
     const expression = rawExpression.trim();
+    if (expression === "scope.repos") return _match; // zm automations fill these (ZM-SEAMS.md).
     const value = resolve(expression);
     const text = value === undefined || value === null ? undefined : stringify(value);
     if (text === undefined || (raw && text === "")) {

@@ -1,1 +1,3 @@
-export const PRIVACY_POLICY_URL = "https://t3.codes/privacy-policy";
+import { Z3 } from "@t3tools/zm-brand";
+
+export const PRIVACY_POLICY_URL = Z3.legalUrl;

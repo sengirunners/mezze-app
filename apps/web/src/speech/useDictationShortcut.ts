@@ -32,6 +32,8 @@ type ShortcutInput = {
   keybindings: ResolvedKeybindingsConfig;
   speech: SpeechActions;
   disabled: boolean;
+  /** Read when pressed; true swallows the chord (an issue covers the composer). */
+  isBlocked?: () => boolean;
   terminalOpen: boolean;
   modelPickerOpen: boolean;
   /** Resolve the chord as if the preview had focus; the keys arrive relayed from its guest. */
@@ -177,7 +179,7 @@ export function useDictationShortcut(input: ShortcutInput) {
         cancelHold();
         return;
       }
-      const { keybindings, terminalOpen, modelPickerOpen, disabled } = current.current;
+      const { keybindings, terminalOpen, modelPickerOpen, disabled, isBlocked } = current.current;
       const previewFocus = current.current.previewFocus ?? false;
       const command = resolveShortcutCommand(event, keybindings, {
         matchCommand: (candidate) => candidate === "composer.dictation",
@@ -196,6 +198,7 @@ export function useDictationShortcut(input: ShortcutInput) {
       event.preventDefault();
       event.stopPropagation();
       if (event.repeat || (!canStart && speech.state.phase !== "recording")) return;
+      if (canStart && isBlocked?.()) return;
       // macOS may omit the previous non-modifier keyup while Command is held.
       endHold();
       holdGeneration += 1;

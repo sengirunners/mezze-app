@@ -24,6 +24,7 @@ import type { ChatComposerHandle } from "./ChatComposer";
 import { ComposerStashMenu } from "./ComposerStashMenu";
 import { useAssistantCitationTarget } from "./useAssistantCitationTarget";
 import { useChatShortcuts } from "./useChatShortcuts";
+import { usePasteToFocusComposer } from "./usePasteToFocusComposer";
 
 const shortcutContext = {
   terminalFocus: false,
@@ -272,6 +273,7 @@ it("runs a side chat's composer chords only from its composer, and never thread.
   await userEvent.keyboard("{Control>}{Shift>}MX{/Shift}{/Control}");
   await userEvent.click(screen.getByLabelText("Main composer"));
   await userEvent.keyboard("{Control>}{Shift>}M{/Shift}{/Control}");
+  await userEvent.keyboard("{Control>}{Shift>}D{/Shift}{/Control}");
 
   expect(toggles).toEqual(["model"]);
   expect(stops).toEqual([]);
@@ -415,6 +417,82 @@ it("runs right panel commands from inside a side chat pane, but not thread comma
   await userEvent.keyboard("q");
 
   expect(ran).toEqual(["toggle", "close", "toggle"]);
+});
+
+// zm: an issue page covering the chat makes it inert and marks it; stray typing, pastes and
+// composer chords must not reach the hidden composer, where one Enter would send them. A
+// maximized panel's inert (upstream) still blocks typing and pasting but keeps the chords.
+function CoveredChat(props: { cover: "none" | "issue" | "panel"; draft: string[] }) {
+  const [composerElement, setComposerElement] = useState<HTMLDivElement | null>(null);
+  const composerRef = {
+    current: {
+      insertTextAtEnd: (text: string) => props.draft.push(text) > 0,
+      pasteTextAtEnd: (clipboardData: DataTransfer) =>
+        props.draft.push(clipboardData.getData("text/plain")) > 0,
+      isModelPickerOpen: () => false,
+      toggleModelPicker: () => props.draft.push("<model picker>"),
+    } as Partial<ChatComposerHandle> as ChatComposerHandle,
+  };
+  useChatShortcuts({
+    enabled: true,
+    composerElement,
+    keybindings: [...sideChatKeybindings, ctrl("d", "composer.dictation", true)],
+    scriptKeybindings: [],
+    getShortcutContext: () => shortcutContext,
+    threadFindActive: false,
+    composerRef,
+    branchToolbarRef: { current: null },
+    closeThreadFind: () => {},
+    commands: {},
+    fallback: () => undefined,
+  });
+  usePasteToFocusComposer(ThreadId.make("thread-1"), composerRef, composerElement);
+  return (
+    <>
+      <div
+        inert={props.cover !== "none"}
+        data-zm-issue-covered={props.cover === "issue" || undefined}
+      >
+        <div ref={setComposerElement} />
+      </div>
+      <p ref={focusOnMount} tabIndex={-1}>
+        Issue text
+      </p>
+    </>
+  );
+}
+
+it.each([
+  { cover: "none", draft: ["a", "b", "<model picker>", "pasted"] },
+  { cover: "issue", draft: [] },
+  { cover: "panel", draft: ["<model picker>"] },
+] as const)("a covered composer takes no typing, paste or chord ($cover)", async (row) => {
+  const draft: string[] = [];
+  await using _screen = await render(<CoveredChat cover={row.cover} draft={draft} />, options);
+  const chordPrevented: Record<string, boolean> = {};
+  const onKeyDown = (event: KeyboardEvent) => {
+    const key = event.key.toLowerCase();
+    if (key === "m" || key === "d") chordPrevented[key] = event.defaultPrevented;
+  };
+  // Capture, after the chat's own capture listener, which stops propagation once it handles a key.
+  window.addEventListener("keydown", onKeyDown, true);
+  using _listener = {
+    [Symbol.dispose]: () => window.removeEventListener("keydown", onKeyDown, true),
+  };
+
+  await userEvent.keyboard("ab");
+  await userEvent.keyboard("{Control>}{Shift>}M{/Shift}{/Control}");
+  await userEvent.keyboard("{Control>}{Shift>}D{/Shift}{/Control}");
+  const clipboardData = new DataTransfer();
+  clipboardData.setData("text/plain", "pasted");
+  document.activeElement?.dispatchEvent(
+    new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
+  );
+
+  expect(draft).toEqual(row.draft);
+  // Swallowed under an issue too, so the browser's own Mod+Shift chord does not run. Dictation
+  // passes to its own listener, which may still finish a recording under the issue.
+  expect(chordPrevented).toEqual({ m: true, d: false });
 });
 
 it("runs thread.copyReference for the side chat when focus is inside the side chat pane", async () => {

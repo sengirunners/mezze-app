@@ -1,0 +1,4473 @@
+{
+  "about": "Shared by zm's Go validator and Z3's deskBlocks.ts (zm-7amz.5.5). Each case is checked by both: `ok` must match, and a refusal must give this `code` and `path`. A case holds exactly one fault. Size checks (a block's 16 KiB, a feed's 64 KiB) run after the field checks and count the UTF-8 bytes of the value re-encoded as compact JSON with no HTML escaping (a less-than sign is one byte). A url refuses every character a one-line field refuses, and whitespace. A one-line field refuses C0 and C1 controls, DEL, U+2028, U+2029 and the bidi overrides and isolates U+202A to U+202E and U+2066 to U+2069. An optional field that is null counts as absent. Series and stat points must not go back in time (instants compared). A table row whose length differs from the columns is `shape`. `validate` names the check: block (one feed block), feed (PUT .../feed body), run (one run row), runs (PUT .../runs body). A string value written as {\"$repeat\": \"ab\", \"times\": 3, \"prefix\": \"p\"} stands for prefix + \"ab\" repeated 3 times, and {\"$points\": N} for N valid series points (t one minute apart from 2026-11-01T00:00:00Z, v = index), so large cases stay small. Limits count UTF-8 bytes; a block and a feed are measured as compact JSON. Codes: type, required, unknown_field, enum, too_long, too_many, too_large, not_one_line, bad_time, bad_url, bad_key, bad_duration, bad_number, shape. Paths are JSON pointers from the checked value (\"\" is the value itself).",
+  "cases": [
+    {
+      "name": "stat: minimal",
+      "validate": "block",
+      "input": {
+        "type": "stat",
+        "title": "Answer rank",
+        "as_of": "2026-11-18T04:00:00Z",
+        "value": 12
+      },
+      "ok": true
+    },
+    {
+      "name": "stat: every field",
+      "validate": "block",
+      "input": {
+        "type": "stat",
+        "title": "Answer rank",
+        "as_of": "2026-11-18T04:00:00Z",
+        "value": 12,
+        "unit": "pts",
+        "target": 20,
+        "order": 2,
+        "fresh_for": "24h",
+        "alert": { "level": "warn", "text": "Down 3", "ask": "01M7M4JZVKSPR9G5YJ63AM23CA" },
+        "points": { "$points": 3 }
+      },
+      "ok": true
+    },
+    {
+      "name": "stat: negative and fractional value",
+      "validate": "block",
+      "input": {
+        "type": "stat",
+        "title": "Answer rank",
+        "as_of": "2026-11-18T04:00:00Z",
+        "value": -0.25
+      },
+      "ok": true
+    },
+    {
+      "name": "stat: 400 points",
+      "validate": "block",
+      "input": {
+        "type": "stat",
+        "title": "Answer rank",
+        "as_of": "2026-11-18T04:00:00Z",
+        "value": 12,
+        "points": { "$points": 400 }
+      },
+      "ok": true
+    },
+    {
+      "name": "stat: 401 points",
+      "validate": "block",
+      "input": {
+        "type": "stat",
+        "title": "Answer rank",
+        "as_of": "2026-11-18T04:00:00Z",
+        "value": 12,
+        "points": { "$points": 401 }
+      },
+      "ok": false,
+      "code": "too_many",
+      "path": "/points"
+    },
+    {
+      "name": "stat: value missing",
+      "validate": "block",
+      "input": { "type": "stat", "title": "x", "as_of": "2026-11-18T04:00:00Z" },
+      "ok": false,
+      "code": "required",
+      "path": "/value"
+    },
+    {
+      "name": "stat: value is a string",
+      "validate": "block",
+      "input": {
+        "type": "stat",
+        "title": "Answer rank",
+        "as_of": "2026-11-18T04:00:00Z",
+        "value": "12"
+      },
+      "ok": false,
+      "code": "type",
+      "path": "/value"
+    },
+    {
+      "name": "stat: unit too long",
+      "validate": "block",
+      "input": {
+        "type": "stat",
+        "title": "Answer rank",
+        "as_of": "2026-11-18T04:00:00Z",
+        "value": 12,
+        "unit": "xxxxxxxxxxxxxxxxx"
+      },
+      "ok": false,
+      "code": "too_long",
+      "path": "/unit"
+    },
+    {
+      "name": "series: minimal",
+      "validate": "block",
+      "input": {
+        "type": "series",
+        "title": "Rank",
+        "as_of": "2026-11-18T04:00:00Z",
+        "points": [{ "t": "2026-11-18T04:00:00Z", "v": 1 }]
+      },
+      "ok": true
+    },
+    {
+      "name": "series: bar chart, empty points",
+      "validate": "block",
+      "input": {
+        "type": "series",
+        "title": "Rank",
+        "as_of": "2026-11-18T04:00:00Z",
+        "points": [],
+        "chart": "bar"
+      },
+      "ok": true
+    },
+    {
+      "name": "series: 400 points",
+      "validate": "block",
+      "input": {
+        "type": "series",
+        "title": "Rank",
+        "as_of": "2026-11-18T04:00:00Z",
+        "points": { "$points": 400 }
+      },
+      "ok": true
+    },
+    {
+      "name": "series: 401 points",
+      "validate": "block",
+      "input": {
+        "type": "series",
+        "title": "Rank",
+        "as_of": "2026-11-18T04:00:00Z",
+        "points": { "$points": 401 }
+      },
+      "ok": false,
+      "code": "too_many",
+      "path": "/points"
+    },
+    {
+      "name": "series: bad chart word",
+      "validate": "block",
+      "input": {
+        "type": "series",
+        "title": "Rank",
+        "as_of": "2026-11-18T04:00:00Z",
+        "points": [{ "t": "2026-11-18T04:00:00Z", "v": 1 }],
+        "chart": "pie"
+      },
+      "ok": false,
+      "code": "enum",
+      "path": "/chart"
+    },
+    {
+      "name": "series: point time is a date only",
+      "validate": "block",
+      "input": {
+        "type": "series",
+        "title": "Rank",
+        "as_of": "2026-11-18T04:00:00Z",
+        "points": [{ "t": "2026-11-18", "v": 1 }]
+      },
+      "ok": false,
+      "code": "bad_time",
+      "path": "/points/0/t"
+    },
+    {
+      "name": "series: point value is null",
+      "validate": "block",
+      "input": {
+        "type": "series",
+        "title": "Rank",
+        "as_of": "2026-11-18T04:00:00Z",
+        "points": [{ "t": "2026-11-18T04:00:00Z", "v": null }]
+      },
+      "ok": false,
+      "code": "required",
+      "path": "/points/0/v"
+    },
+    {
+      "name": "series: point with an extra key",
+      "validate": "block",
+      "input": {
+        "type": "series",
+        "title": "Rank",
+        "as_of": "2026-11-18T04:00:00Z",
+        "points": [{ "t": "2026-11-18T04:00:00Z", "v": 1, "w": 2 }]
+      },
+      "ok": false,
+      "code": "unknown_field",
+      "path": "/points/0/w"
+    },
+    {
+      "name": "table: 8 columns",
+      "validate": "block",
+      "input": {
+        "type": "table",
+        "title": "Top pages",
+        "as_of": "2026-11-18T04:00:00Z",
+        "columns": ["c0", "c1", "c2", "c3", "c4", "c5", "c6", "c7"],
+        "rows": [[0, 1, 2, 3, 4, 5, 6, 7]]
+      },
+      "ok": true
+    },
+    {
+      "name": "table: 9 columns",
+      "validate": "block",
+      "input": {
+        "type": "table",
+        "title": "Top pages",
+        "as_of": "2026-11-18T04:00:00Z",
+        "columns": ["c0", "c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8"],
+        "rows": []
+      },
+      "ok": false,
+      "code": "too_many",
+      "path": "/columns"
+    },
+    {
+      "name": "table: no columns",
+      "validate": "block",
+      "input": {
+        "type": "table",
+        "title": "Top pages",
+        "as_of": "2026-11-18T04:00:00Z",
+        "columns": [],
+        "rows": []
+      },
+      "ok": false,
+      "code": "required",
+      "path": "/columns"
+    },
+    {
+      "name": "table: 50 rows",
+      "validate": "block",
+      "input": {
+        "type": "table",
+        "title": "Top pages",
+        "as_of": "2026-11-18T04:00:00Z",
+        "columns": ["Page", "Visits"],
+        "rows": [
+          ["p", 0],
+          ["p", 1],
+          ["p", 2],
+          ["p", 3],
+          ["p", 4],
+          ["p", 5],
+          ["p", 6],
+          ["p", 7],
+          ["p", 8],
+          ["p", 9],
+          ["p", 10],
+          ["p", 11],
+          ["p", 12],
+          ["p", 13],
+          ["p", 14],
+          ["p", 15],
+          ["p", 16],
+          ["p", 17],
+          ["p", 18],
+          ["p", 19],
+          ["p", 20],
+          ["p", 21],
+          ["p", 22],
+          ["p", 23],
+          ["p", 24],
+          ["p", 25],
+          ["p", 26],
+          ["p", 27],
+          ["p", 28],
+          ["p", 29],
+          ["p", 30],
+          ["p", 31],
+          ["p", 32],
+          ["p", 33],
+          ["p", 34],
+          ["p", 35],
+          ["p", 36],
+          ["p", 37],
+          ["p", 38],
+          ["p", 39],
+          ["p", 40],
+          ["p", 41],
+          ["p", 42],
+          ["p", 43],
+          ["p", 44],
+          ["p", 45],
+          ["p", 46],
+          ["p", 47],
+          ["p", 48],
+          ["p", 49]
+        ]
+      },
+      "ok": true
+    },
+    {
+      "name": "table: 51 rows",
+      "validate": "block",
+      "input": {
+        "type": "table",
+        "title": "Top pages",
+        "as_of": "2026-11-18T04:00:00Z",
+        "columns": ["Page", "Visits"],
+        "rows": [
+          ["p", 0],
+          ["p", 1],
+          ["p", 2],
+          ["p", 3],
+          ["p", 4],
+          ["p", 5],
+          ["p", 6],
+          ["p", 7],
+          ["p", 8],
+          ["p", 9],
+          ["p", 10],
+          ["p", 11],
+          ["p", 12],
+          ["p", 13],
+          ["p", 14],
+          ["p", 15],
+          ["p", 16],
+          ["p", 17],
+          ["p", 18],
+          ["p", 19],
+          ["p", 20],
+          ["p", 21],
+          ["p", 22],
+          ["p", 23],
+          ["p", 24],
+          ["p", 25],
+          ["p", 26],
+          ["p", 27],
+          ["p", 28],
+          ["p", 29],
+          ["p", 30],
+          ["p", 31],
+          ["p", 32],
+          ["p", 33],
+          ["p", 34],
+          ["p", 35],
+          ["p", 36],
+          ["p", 37],
+          ["p", 38],
+          ["p", 39],
+          ["p", 40],
+          ["p", 41],
+          ["p", 42],
+          ["p", 43],
+          ["p", 44],
+          ["p", 45],
+          ["p", 46],
+          ["p", 47],
+          ["p", 48],
+          ["p", 49],
+          ["p", 50]
+        ]
+      },
+      "ok": false,
+      "code": "too_many",
+      "path": "/rows"
+    },
+    {
+      "name": "table: a short row",
+      "validate": "block",
+      "input": {
+        "type": "table",
+        "title": "Top pages",
+        "as_of": "2026-11-18T04:00:00Z",
+        "columns": ["Page", "Visits"],
+        "rows": [["/", 1], ["/a"]]
+      },
+      "ok": false,
+      "code": "shape",
+      "path": "/rows/1"
+    },
+    {
+      "name": "table: a boolean cell",
+      "validate": "block",
+      "input": {
+        "type": "table",
+        "title": "Top pages",
+        "as_of": "2026-11-18T04:00:00Z",
+        "columns": ["Page", "Visits"],
+        "rows": [["/", true]]
+      },
+      "ok": false,
+      "code": "type",
+      "path": "/rows/0/1"
+    },
+    {
+      "name": "table: a cell over 200 bytes",
+      "validate": "block",
+      "input": {
+        "type": "table",
+        "title": "Top pages",
+        "as_of": "2026-11-18T04:00:00Z",
+        "columns": ["Page", "Visits"],
+        "rows": [[{ "$repeat": "a", "times": 201 }, 1]]
+      },
+      "ok": false,
+      "code": "too_long",
+      "path": "/rows/0/0"
+    },
+    {
+      "name": "table: a 200 byte cell",
+      "validate": "block",
+      "input": {
+        "type": "table",
+        "title": "Top pages",
+        "as_of": "2026-11-18T04:00:00Z",
+        "columns": ["Page", "Visits"],
+        "rows": [[{ "$repeat": "a", "times": 200 }, 1]]
+      },
+      "ok": true
+    },
+    {
+      "name": "table: column title over 40 bytes",
+      "validate": "block",
+      "input": {
+        "type": "table",
+        "title": "Top pages",
+        "as_of": "2026-11-18T04:00:00Z",
+        "columns": [{ "$repeat": "a", "times": 41 }, "Visits"],
+        "rows": [["/", 10]]
+      },
+      "ok": false,
+      "code": "too_long",
+      "path": "/columns/0"
+    },
+    {
+      "name": "text: markdown",
+      "validate": "block",
+      "input": {
+        "type": "text",
+        "title": "What we found",
+        "as_of": "2026-11-18T04:00:00Z",
+        "markdown": "Two **new** wins."
+      },
+      "ok": true
+    },
+    {
+      "name": "text: exactly 4 KiB of ASCII",
+      "validate": "block",
+      "input": {
+        "type": "text",
+        "title": "What we found",
+        "as_of": "2026-11-18T04:00:00Z",
+        "markdown": { "$repeat": "a", "times": 4096 }
+      },
+      "ok": true
+    },
+    {
+      "name": "text: 4 KiB plus one byte",
+      "validate": "block",
+      "input": {
+        "type": "text",
+        "title": "What we found",
+        "as_of": "2026-11-18T04:00:00Z",
+        "markdown": { "$repeat": "a", "times": 4097 }
+      },
+      "ok": false,
+      "code": "too_long",
+      "path": "/markdown"
+    },
+    {
+      "name": "text: multibyte counts as bytes (1366 three-byte characters)",
+      "validate": "block",
+      "input": {
+        "type": "text",
+        "title": "What we found",
+        "as_of": "2026-11-18T04:00:00Z",
+        "markdown": { "$repeat": "é€", "times": 1366 }
+      },
+      "ok": false,
+      "code": "too_long",
+      "path": "/markdown"
+    },
+    {
+      "name": "text: empty markdown",
+      "validate": "block",
+      "input": {
+        "type": "text",
+        "title": "What we found",
+        "as_of": "2026-11-18T04:00:00Z",
+        "markdown": ""
+      },
+      "ok": false,
+      "code": "required",
+      "path": "/markdown"
+    },
+    {
+      "name": "items: one video",
+      "validate": "block",
+      "input": {
+        "type": "items",
+        "title": "Videos",
+        "as_of": "2026-11-18T04:00:00Z",
+        "items": [
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/1",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          }
+        ]
+      },
+      "ok": true
+    },
+    {
+      "name": "items: 50 items",
+      "validate": "block",
+      "input": {
+        "type": "items",
+        "title": "Videos",
+        "as_of": "2026-11-18T04:00:00Z",
+        "items": [
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/0",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/1",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/2",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/3",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/4",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/5",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/6",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/7",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/8",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/9",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/10",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/11",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/12",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/13",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/14",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/15",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/16",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/17",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/18",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/19",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/20",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/21",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/22",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/23",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/24",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/25",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/26",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/27",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/28",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/29",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/30",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/31",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/32",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/33",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/34",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/35",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/36",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/37",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/38",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/39",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/40",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/41",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/42",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/43",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/44",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/45",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/46",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/47",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/48",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/49",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          }
+        ]
+      },
+      "ok": true
+    },
+    {
+      "name": "items: 51 items",
+      "validate": "block",
+      "input": {
+        "type": "items",
+        "title": "Videos",
+        "as_of": "2026-11-18T04:00:00Z",
+        "items": [
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/0",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/1",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/2",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/3",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/4",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/5",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/6",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/7",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/8",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/9",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/10",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/11",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/12",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/13",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/14",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/15",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/16",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/17",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/18",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/19",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/20",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/21",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/22",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/23",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/24",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/25",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/26",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/27",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/28",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/29",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/30",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/31",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/32",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/33",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/34",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/35",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/36",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/37",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/38",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/39",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/40",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/41",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/42",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/43",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/44",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/45",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/46",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/47",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/48",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/49",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          },
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/50",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          }
+        ]
+      },
+      "ok": false,
+      "code": "too_many",
+      "path": "/items"
+    },
+    {
+      "name": "items: ftp url",
+      "validate": "block",
+      "input": {
+        "type": "items",
+        "title": "Videos",
+        "as_of": "2026-11-18T04:00:00Z",
+        "items": [
+          {
+            "title": "Nightly video",
+            "url": "ftp://example.com/v",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          }
+        ]
+      },
+      "ok": false,
+      "code": "bad_url",
+      "path": "/items/0/url"
+    },
+    {
+      "name": "items: javascript url",
+      "validate": "block",
+      "input": {
+        "type": "items",
+        "title": "Videos",
+        "as_of": "2026-11-18T04:00:00Z",
+        "items": [
+          {
+            "title": "Nightly video",
+            "url": "javascript:alert(1)",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          }
+        ]
+      },
+      "ok": false,
+      "code": "bad_url",
+      "path": "/items/0/url"
+    },
+    {
+      "name": "items: url with a space",
+      "validate": "block",
+      "input": {
+        "type": "items",
+        "title": "Videos",
+        "as_of": "2026-11-18T04:00:00Z",
+        "items": [
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/a b",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          }
+        ]
+      },
+      "ok": false,
+      "code": "bad_url",
+      "path": "/items/0/url"
+    },
+    {
+      "name": "items: url over 2 KiB",
+      "validate": "block",
+      "input": {
+        "type": "items",
+        "title": "Videos",
+        "as_of": "2026-11-18T04:00:00Z",
+        "items": [
+          {
+            "title": "Nightly video",
+            "url": { "$repeat": "a", "times": 2049, "prefix": "https://example.com/" },
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          }
+        ]
+      },
+      "ok": false,
+      "code": "too_long",
+      "path": "/items/0/url"
+    },
+    {
+      "name": "items: url with a next-line character (U+0085)",
+      "validate": "block",
+      "input": {
+        "type": "items",
+        "title": "Videos",
+        "as_of": "2026-11-18T04:00:00Z",
+        "items": [
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/ab",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          }
+        ]
+      },
+      "ok": false,
+      "code": "bad_url",
+      "path": "/items/0/url"
+    },
+    {
+      "name": "items: url with a line separator (U+2028)",
+      "validate": "block",
+      "input": {
+        "type": "items",
+        "title": "Videos",
+        "as_of": "2026-11-18T04:00:00Z",
+        "items": [
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/a b",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          }
+        ]
+      },
+      "ok": false,
+      "code": "bad_url",
+      "path": "/items/0/url"
+    },
+    {
+      "name": "items: url with a right-to-left override (U+202E)",
+      "validate": "block",
+      "input": {
+        "type": "items",
+        "title": "Videos",
+        "as_of": "2026-11-18T04:00:00Z",
+        "items": [
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/‮gnp",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video"
+          }
+        ]
+      },
+      "ok": false,
+      "code": "bad_url",
+      "path": "/items/0/url"
+    },
+    {
+      "name": "run: url with a bidi isolate (U+2066)",
+      "validate": "run",
+      "input": {
+        "id": "run-1",
+        "trigger": "scheduled",
+        "status": "succeeded",
+        "started_at": "2026-11-18T04:00:00Z",
+        "ended_at": "2026-11-18T04:01:00Z",
+        "url": "https://example.com/a⁦b"
+      },
+      "ok": false,
+      "code": "bad_url",
+      "path": "/url"
+    },
+    {
+      "name": "items: unknown kind",
+      "validate": "block",
+      "input": {
+        "type": "items",
+        "title": "Videos",
+        "as_of": "2026-11-18T04:00:00Z",
+        "items": [
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/1",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "audio"
+          }
+        ]
+      },
+      "ok": false,
+      "code": "enum",
+      "path": "/items/0/kind"
+    },
+    {
+      "name": "items: a note",
+      "validate": "block",
+      "input": {
+        "type": "items",
+        "title": "Videos",
+        "as_of": "2026-11-18T04:00:00Z",
+        "items": [
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/1",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video",
+            "note": "Day 3"
+          }
+        ]
+      },
+      "ok": true
+    },
+    {
+      "name": "items: a note with a newline",
+      "validate": "block",
+      "input": {
+        "type": "items",
+        "title": "Videos",
+        "as_of": "2026-11-18T04:00:00Z",
+        "items": [
+          {
+            "title": "Nightly video",
+            "url": "https://example.com/v/1",
+            "at": "2026-11-18T04:00:00Z",
+            "kind": "video",
+            "note": "a\nb"
+          }
+        ]
+      },
+      "ok": false,
+      "code": "not_one_line",
+      "path": "/items/0/note"
+    },
+    {
+      "name": "block: unknown type",
+      "validate": "block",
+      "input": { "type": "gauge", "title": "x", "as_of": "2026-11-18T04:00:00Z" },
+      "ok": false,
+      "code": "enum",
+      "path": "/type"
+    },
+    {
+      "name": "block: type missing",
+      "validate": "block",
+      "input": { "title": "x", "as_of": "2026-11-18T04:00:00Z" },
+      "ok": false,
+      "code": "required",
+      "path": "/type"
+    },
+    {
+      "name": "block: not an object",
+      "validate": "block",
+      "input": [1, 2],
+      "ok": false,
+      "code": "type",
+      "path": ""
+    },
+    {
+      "name": "block: unknown field (html)",
+      "validate": "block",
+      "input": {
+        "type": "text",
+        "title": "What we found",
+        "as_of": "2026-11-18T04:00:00Z",
+        "markdown": "Two **new** wins.",
+        "html": "<b>x</b>"
+      },
+      "ok": false,
+      "code": "unknown_field",
+      "path": "/html"
+    },
+    {
+      "name": "block: another type's field",
+      "validate": "block",
+      "input": {
+        "type": "stat",
+        "title": "Answer rank",
+        "as_of": "2026-11-18T04:00:00Z",
+        "value": 12,
+        "rows": []
+      },
+      "ok": false,
+      "code": "unknown_field",
+      "path": "/rows"
+    },
+    {
+      "name": "block: title missing",
+      "validate": "block",
+      "input": { "type": "text", "as_of": "2026-11-18T04:00:00Z", "markdown": "x" },
+      "ok": false,
+      "code": "required",
+      "path": "/title"
+    },
+    {
+      "name": "block: an 80 byte title",
+      "validate": "block",
+      "input": {
+        "type": "text",
+        "title": { "$repeat": "a", "times": 80 },
+        "as_of": "2026-11-18T04:00:00Z",
+        "markdown": "Two **new** wins."
+      },
+      "ok": true
+    },
+    {
+      "name": "block: title over 80 bytes",
+      "validate": "block",
+      "input": {
+        "type": "text",
+        "title": { "$repeat": "a", "times": 81 },
+        "as_of": "2026-11-18T04:00:00Z",
+        "markdown": "Two **new** wins."
+      },
+      "ok": false,
+      "code": "too_long",
+      "path": "/title"
+    },
+    {
+      "name": "block: title with a newline",
+      "validate": "block",
+      "input": {
+        "type": "text",
+        "title": "a\nb",
+        "as_of": "2026-11-18T04:00:00Z",
+        "markdown": "Two **new** wins."
+      },
+      "ok": false,
+      "code": "not_one_line",
+      "path": "/title"
+    },
+    {
+      "name": "block: as_of missing",
+      "validate": "block",
+      "input": { "type": "text", "title": "x", "markdown": "x" },
+      "ok": false,
+      "code": "required",
+      "path": "/as_of"
+    },
+    {
+      "name": "block: as_of without a zone",
+      "validate": "block",
+      "input": {
+        "type": "text",
+        "title": "What we found",
+        "as_of": "2026-11-18T04:00:00",
+        "markdown": "Two **new** wins."
+      },
+      "ok": false,
+      "code": "bad_time",
+      "path": "/as_of"
+    },
+    {
+      "name": "block: as_of on a day that does not exist",
+      "validate": "block",
+      "input": {
+        "type": "text",
+        "title": "What we found",
+        "as_of": "2026-02-30T00:00:00Z",
+        "markdown": "Two **new** wins."
+      },
+      "ok": false,
+      "code": "bad_time",
+      "path": "/as_of"
+    },
+    {
+      "name": "block: as_of with an offset and fraction",
+      "validate": "block",
+      "input": {
+        "type": "text",
+        "title": "What we found",
+        "as_of": "2026-11-18T04:00:00.250+02:00",
+        "markdown": "Two **new** wins."
+      },
+      "ok": true
+    },
+    {
+      "name": "block: order is fractional",
+      "validate": "block",
+      "input": {
+        "type": "text",
+        "title": "What we found",
+        "as_of": "2026-11-18T04:00:00Z",
+        "markdown": "Two **new** wins.",
+        "order": 1.5
+      },
+      "ok": false,
+      "code": "bad_number",
+      "path": "/order"
+    },
+    {
+      "name": "block: order out of range",
+      "validate": "block",
+      "input": {
+        "type": "text",
+        "title": "What we found",
+        "as_of": "2026-11-18T04:00:00Z",
+        "markdown": "Two **new** wins.",
+        "order": 1001
+      },
+      "ok": false,
+      "code": "bad_number",
+      "path": "/order"
+    },
+    {
+      "name": "block: order is negative",
+      "validate": "block",
+      "input": {
+        "type": "text",
+        "title": "What we found",
+        "as_of": "2026-11-18T04:00:00Z",
+        "markdown": "Two **new** wins.",
+        "order": -3
+      },
+      "ok": true
+    },
+    {
+      "name": "block: fresh_for in days",
+      "validate": "block",
+      "input": {
+        "type": "text",
+        "title": "What we found",
+        "as_of": "2026-11-18T04:00:00Z",
+        "markdown": "Two **new** wins.",
+        "fresh_for": "7d"
+      },
+      "ok": true
+    },
+    {
+      "name": "block: fresh_for without a unit",
+      "validate": "block",
+      "input": {
+        "type": "text",
+        "title": "What we found",
+        "as_of": "2026-11-18T04:00:00Z",
+        "markdown": "Two **new** wins.",
+        "fresh_for": "90"
+      },
+      "ok": false,
+      "code": "bad_duration",
+      "path": "/fresh_for"
+    },
+    {
+      "name": "block: fresh_for is zero",
+      "validate": "block",
+      "input": {
+        "type": "text",
+        "title": "What we found",
+        "as_of": "2026-11-18T04:00:00Z",
+        "markdown": "Two **new** wins.",
+        "fresh_for": "0h"
+      },
+      "ok": false,
+      "code": "bad_duration",
+      "path": "/fresh_for"
+    },
+    {
+      "name": "block: alert level unknown",
+      "validate": "block",
+      "input": {
+        "type": "text",
+        "title": "What we found",
+        "as_of": "2026-11-18T04:00:00Z",
+        "markdown": "Two **new** wins.",
+        "alert": { "level": "info", "text": "x" }
+      },
+      "ok": false,
+      "code": "enum",
+      "path": "/alert/level"
+    },
+    {
+      "name": "block: alert text over 200 bytes",
+      "validate": "block",
+      "input": {
+        "type": "text",
+        "title": "What we found",
+        "as_of": "2026-11-18T04:00:00Z",
+        "markdown": "Two **new** wins.",
+        "alert": { "level": "act", "text": { "$repeat": "a", "times": 201 } }
+      },
+      "ok": false,
+      "code": "too_long",
+      "path": "/alert/text"
+    },
+    {
+      "name": "block: alert text missing",
+      "validate": "block",
+      "input": {
+        "type": "text",
+        "title": "What we found",
+        "as_of": "2026-11-18T04:00:00Z",
+        "markdown": "Two **new** wins.",
+        "alert": { "level": "act" }
+      },
+      "ok": false,
+      "code": "required",
+      "path": "/alert/text"
+    },
+    {
+      "name": "block: alert ask is not an id",
+      "validate": "block",
+      "input": {
+        "type": "text",
+        "title": "What we found",
+        "as_of": "2026-11-18T04:00:00Z",
+        "markdown": "Two **new** wins.",
+        "alert": { "level": "act", "text": "x", "ask": "a b" }
+      },
+      "ok": false,
+      "code": "bad_key",
+      "path": "/alert/ask"
+    },
+    {
+      "name": "block: over 16 KiB (a table of long cells)",
+      "validate": "block",
+      "input": {
+        "type": "table",
+        "title": "Top pages",
+        "as_of": "2026-11-18T04:00:00Z",
+        "columns": ["a", "b"],
+        "rows": [
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ],
+          [
+            { "$repeat": "x", "times": 200 },
+            { "$repeat": "y", "times": 200 }
+          ]
+        ]
+      },
+      "ok": false,
+      "code": "too_large",
+      "path": ""
+    },
+    {
+      "name": "block: title with a next-line character (U+0085)",
+      "validate": "block",
+      "input": {
+        "type": "text",
+        "title": "ab",
+        "as_of": "2026-11-18T04:00:00Z",
+        "markdown": "Two **new** wins."
+      },
+      "ok": false,
+      "code": "not_one_line",
+      "path": "/title"
+    },
+    {
+      "name": "block: title with a line separator (U+2028)",
+      "validate": "block",
+      "input": {
+        "type": "text",
+        "title": "a b",
+        "as_of": "2026-11-18T04:00:00Z",
+        "markdown": "Two **new** wins."
+      },
+      "ok": false,
+      "code": "not_one_line",
+      "path": "/title"
+    },
+    {
+      "name": "block: title with a right-to-left override (U+202E)",
+      "validate": "block",
+      "input": {
+        "type": "text",
+        "title": "‮gnp.exe",
+        "as_of": "2026-11-18T04:00:00Z",
+        "markdown": "Two **new** wins."
+      },
+      "ok": false,
+      "code": "not_one_line",
+      "path": "/title"
+    },
+    {
+      "name": "block: title with a bidi isolate (U+2067)",
+      "validate": "block",
+      "input": {
+        "type": "text",
+        "title": "a⁧b",
+        "as_of": "2026-11-18T04:00:00Z",
+        "markdown": "Two **new** wins."
+      },
+      "ok": false,
+      "code": "not_one_line",
+      "path": "/title"
+    },
+    {
+      "name": "block: a null optional field is absent",
+      "validate": "block",
+      "input": {
+        "type": "stat",
+        "title": "Answer rank",
+        "as_of": "2026-11-18T04:00:00Z",
+        "value": 12,
+        "unit": null,
+        "target": null,
+        "order": null,
+        "fresh_for": null,
+        "alert": null,
+        "points": null
+      },
+      "ok": true
+    },
+    {
+      "name": "block: a null required field is missing",
+      "validate": "block",
+      "input": {
+        "type": "stat",
+        "title": "Answer rank",
+        "as_of": "2026-11-18T04:00:00Z",
+        "value": null
+      },
+      "ok": false,
+      "code": "required",
+      "path": "/value"
+    },
+    {
+      "name": "block: compact size counts a less-than sign as one byte (no HTML escaping)",
+      "validate": "block",
+      "input": {
+        "type": "table",
+        "title": "Top pages",
+        "as_of": "2026-11-18T04:00:00Z",
+        "columns": ["a", "b"],
+        "rows": [
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ],
+          [
+            { "$repeat": "<", "times": 70 },
+            { "$repeat": "<", "times": 70 }
+          ]
+        ]
+      },
+      "ok": true
+    },
+    {
+      "name": "series: points out of time order",
+      "validate": "block",
+      "input": {
+        "type": "series",
+        "title": "Rank",
+        "as_of": "2026-11-18T04:00:00Z",
+        "points": [
+          { "t": "2026-11-18T05:00:00Z", "v": 1 },
+          { "t": "2026-11-18T04:00:00Z", "v": 2 }
+        ]
+      },
+      "ok": false,
+      "code": "shape",
+      "path": "/points/1/t"
+    },
+    {
+      "name": "series: two points at the same time",
+      "validate": "block",
+      "input": {
+        "type": "series",
+        "title": "Rank",
+        "as_of": "2026-11-18T04:00:00Z",
+        "points": [
+          { "t": "2026-11-18T04:00:00Z", "v": 1 },
+          { "t": "2026-11-18T04:00:00Z", "v": 2 }
+        ]
+      },
+      "ok": true
+    },
+    {
+      "name": "series: order compares instants, not text (+02:00 offset)",
+      "validate": "block",
+      "input": {
+        "type": "series",
+        "title": "Rank",
+        "as_of": "2026-11-18T04:00:00Z",
+        "points": [
+          { "t": "2026-11-18T05:00:00+02:00", "v": 1 },
+          { "t": "2026-11-18T04:00:00Z", "v": 2 }
+        ]
+      },
+      "ok": true
+    },
+    {
+      "name": "stat: history out of time order",
+      "validate": "block",
+      "input": {
+        "type": "stat",
+        "title": "Answer rank",
+        "as_of": "2026-11-18T04:00:00Z",
+        "value": 12,
+        "points": [
+          { "t": "2026-11-18T05:00:00Z", "v": 1 },
+          { "t": "2026-11-18T04:00:00Z", "v": 2 }
+        ]
+      },
+      "ok": false,
+      "code": "shape",
+      "path": "/points/1/t"
+    },
+    {
+      "name": "table: a row longer than the columns says shape, not too_many",
+      "validate": "block",
+      "input": {
+        "type": "table",
+        "title": "Top pages",
+        "as_of": "2026-11-18T04:00:00Z",
+        "columns": ["a", "b", "c"],
+        "rows": [[0, 1, 2, 3, 4, 5, 6, 7, 8]]
+      },
+      "ok": false,
+      "code": "shape",
+      "path": "/rows/0"
+    },
+    {
+      "name": "table: a row that is not a list",
+      "validate": "block",
+      "input": {
+        "type": "table",
+        "title": "Top pages",
+        "as_of": "2026-11-18T04:00:00Z",
+        "columns": ["Page", "Visits"],
+        "rows": ["x"]
+      },
+      "ok": false,
+      "code": "type",
+      "path": "/rows/0"
+    },
+    {
+      "name": "feed: a key with a slash is named with an escaped pointer",
+      "validate": "feed",
+      "input": { "install": "home-1", "as_of": "2026-11-18T04:00:00Z", "blocks": { "a/b": null } },
+      "ok": false,
+      "code": "bad_key",
+      "path": "/blocks/a~1b"
+    },
+    {
+      "name": "feed: an unknown field with a tilde is named with an escaped pointer",
+      "validate": "feed",
+      "input": { "install": "h", "as_of": "2026-11-18T04:00:00Z", "blocks": {}, "a~b": 1 },
+      "ok": false,
+      "code": "unknown_field",
+      "path": "/a~0b"
+    },
+    {
+      "name": "feed: two blocks and a removal",
+      "validate": "feed",
+      "input": {
+        "install": "home-1",
+        "as_of": "2026-11-18T04:00:00Z",
+        "blocks": {
+          "rank": {
+            "type": "stat",
+            "title": "Answer rank",
+            "as_of": "2026-11-18T04:00:00Z",
+            "value": 12
+          },
+          "found": {
+            "type": "text",
+            "title": "What we found",
+            "as_of": "2026-11-18T04:00:00Z",
+            "markdown": "Two **new** wins."
+          },
+          "old": null
+        }
+      },
+      "ok": true
+    },
+    {
+      "name": "feed: no blocks",
+      "validate": "feed",
+      "input": { "install": "home-1", "as_of": "2026-11-18T04:00:00Z", "blocks": {} },
+      "ok": true
+    },
+    {
+      "name": "feed: 12 blocks",
+      "validate": "feed",
+      "input": {
+        "install": "home-1",
+        "as_of": "2026-11-18T04:00:00Z",
+        "blocks": {
+          "b0": {
+            "type": "text",
+            "title": "What we found",
+            "as_of": "2026-11-18T04:00:00Z",
+            "markdown": "Two **new** wins."
+          },
+          "b1": {
+            "type": "text",
+            "title": "What we found",
+            "as_of": "2026-11-18T04:00:00Z",
+            "markdown": "Two **new** wins."
+          },
+          "b2": {
+            "type": "text",
+            "title": "What we found",
+            "as_of": "2026-11-18T04:00:00Z",
+            "markdown": "Two **new** wins."
+          },
+          "b3": {
+            "type": "text",
+            "title": "What we found",
+            "as_of": "2026-11-18T04:00:00Z",
+            "markdown": "Two **new** wins."
+          },
+          "b4": {
+            "type": "text",
+            "title": "What we found",
+            "as_of": "2026-11-18T04:00:00Z",
+            "markdown": "Two **new** wins."
+          },
+          "b5": {
+            "type": "text",
+            "title": "What we found",
+            "as_of": "2026-11-18T04:00:00Z",
+            "markdown": "Two **new** wins."
+          },
+          "b6": {
+            "type": "text",
+            "title": "What we found",
+            "as_of": "2026-11-18T04:00:00Z",
+            "markdown": "Two **new** wins."
+          },
+          "b7": {
+            "type": "text",
+            "title": "What we found",
+            "as_of": "2026-11-18T04:00:00Z",
+            "markdown": "Two **new** wins."
+          },
+          "b8": {
+            "type": "text",
+            "title": "What we found",
+            "as_of": "2026-11-18T04:00:00Z",
+            "markdown": "Two **new** wins."
+          },
+          "b9": {
+            "type": "text",
+            "title": "What we found",
+            "as_of": "2026-11-18T04:00:00Z",
+            "markdown": "Two **new** wins."
+          },
+          "b10": {
+            "type": "text",
+            "title": "What we found",
+            "as_of": "2026-11-18T04:00:00Z",
+            "markdown": "Two **new** wins."
+          },
+          "b11": {
+            "type": "text",
+            "title": "What we found",
+            "as_of": "2026-11-18T04:00:00Z",
+            "markdown": "Two **new** wins."
+          }
+        }
+      },
+      "ok": true
+    },
+    {
+      "name": "feed: 13 blocks",
+      "validate": "feed",
+      "input": {
+        "install": "home-1",
+        "as_of": "2026-11-18T04:00:00Z",
+        "blocks": {
+          "b0": {
+            "type": "text",
+            "title": "What we found",
+            "as_of": "2026-11-18T04:00:00Z",
+            "markdown": "Two **new** wins."
+          },
+          "b1": {
+            "type": "text",
+            "title": "What we found",
+            "as_of": "2026-11-18T04:00:00Z",
+            "markdown": "Two **new** wins."
+          },
+          "b2": {
+            "type": "text",
+            "title": "What we found",
+            "as_of": "2026-11-18T04:00:00Z",
+            "markdown": "Two **new** wins."
+          },
+          "b3": {
+            "type": "text",
+            "title": "What we found",
+            "as_of": "2026-11-18T04:00:00Z",
+            "markdown": "Two **new** wins."
+          },
+          "b4": {
+            "type": "text",
+            "title": "What we found",
+            "as_of": "2026-11-18T04:00:00Z",
+            "markdown": "Two **new** wins."
+          },
+          "b5": {
+            "type": "text",
+            "title": "What we found",
+            "as_of": "2026-11-18T04:00:00Z",
+            "markdown": "Two **new** wins."
+          },
+          "b6": {
+            "type": "text",
+            "title": "What we found",
+            "as_of": "2026-11-18T04:00:00Z",
+            "markdown": "Two **new** wins."
+          },
+          "b7": {
+            "type": "text",
+            "title": "What we found",
+            "as_of": "2026-11-18T04:00:00Z",
+            "markdown": "Two **new** wins."
+          },
+          "b8": {
+            "type": "text",
+            "title": "What we found",
+            "as_of": "2026-11-18T04:00:00Z",
+            "markdown": "Two **new** wins."
+          },
+          "b9": {
+            "type": "text",
+            "title": "What we found",
+            "as_of": "2026-11-18T04:00:00Z",
+            "markdown": "Two **new** wins."
+          },
+          "b10": {
+            "type": "text",
+            "title": "What we found",
+            "as_of": "2026-11-18T04:00:00Z",
+            "markdown": "Two **new** wins."
+          },
+          "b11": {
+            "type": "text",
+            "title": "What we found",
+            "as_of": "2026-11-18T04:00:00Z",
+            "markdown": "Two **new** wins."
+          },
+          "b12": {
+            "type": "text",
+            "title": "What we found",
+            "as_of": "2026-11-18T04:00:00Z",
+            "markdown": "Two **new** wins."
+          }
+        }
+      },
+      "ok": false,
+      "code": "too_many",
+      "path": "/blocks"
+    },
+    {
+      "name": "feed: key with a capital",
+      "validate": "feed",
+      "input": {
+        "install": "home-1",
+        "as_of": "2026-11-18T04:00:00Z",
+        "blocks": {
+          "Rank": {
+            "type": "stat",
+            "title": "Answer rank",
+            "as_of": "2026-11-18T04:00:00Z",
+            "value": 12
+          }
+        }
+      },
+      "ok": false,
+      "code": "bad_key",
+      "path": "/blocks/Rank"
+    },
+    {
+      "name": "feed: key with a space",
+      "validate": "feed",
+      "input": {
+        "install": "home-1",
+        "as_of": "2026-11-18T04:00:00Z",
+        "blocks": {
+          "a b": {
+            "type": "stat",
+            "title": "Answer rank",
+            "as_of": "2026-11-18T04:00:00Z",
+            "value": 12
+          }
+        }
+      },
+      "ok": false,
+      "code": "bad_key",
+      "path": "/blocks/a b"
+    },
+    {
+      "name": "feed: key over 48 bytes",
+      "validate": "feed",
+      "input": {
+        "install": "home-1",
+        "as_of": "2026-11-18T04:00:00Z",
+        "blocks": {
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+            "type": "stat",
+            "title": "Answer rank",
+            "as_of": "2026-11-18T04:00:00Z",
+            "value": 12
+          }
+        }
+      },
+      "ok": false,
+      "code": "bad_key",
+      "path": "/blocks/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "name": "feed: a bad block inside names its path",
+      "validate": "feed",
+      "input": {
+        "install": "home-1",
+        "as_of": "2026-11-18T04:00:00Z",
+        "blocks": {
+          "rank": {
+            "type": "stat",
+            "title": "Answer rank",
+            "as_of": "2026-11-18T04:00:00Z",
+            "value": "x"
+          }
+        }
+      },
+      "ok": false,
+      "code": "type",
+      "path": "/blocks/rank/value"
+    },
+    {
+      "name": "feed: install missing",
+      "validate": "feed",
+      "input": { "as_of": "2026-11-18T04:00:00Z", "blocks": {} },
+      "ok": false,
+      "code": "required",
+      "path": "/install"
+    },
+    {
+      "name": "feed: as_of missing",
+      "validate": "feed",
+      "input": { "install": "h", "blocks": {} },
+      "ok": false,
+      "code": "required",
+      "path": "/as_of"
+    },
+    {
+      "name": "feed: blocks is a list",
+      "validate": "feed",
+      "input": { "install": "h", "as_of": "2026-11-18T04:00:00Z", "blocks": [] },
+      "ok": false,
+      "code": "type",
+      "path": "/blocks"
+    },
+    {
+      "name": "feed: unknown top-level field",
+      "validate": "feed",
+      "input": { "install": "h", "as_of": "2026-11-18T04:00:00Z", "blocks": {}, "extra": 1 },
+      "ok": false,
+      "code": "unknown_field",
+      "path": "/extra"
+    },
+    {
+      "name": "feed: over 64 KiB across blocks",
+      "validate": "feed",
+      "input": {
+        "install": "home-1",
+        "as_of": "2026-11-18T04:00:00Z",
+        "blocks": {
+          "b0": {
+            "type": "table",
+            "title": "Top pages",
+            "as_of": "2026-11-18T04:00:00Z",
+            "columns": ["a", "b"],
+            "rows": [
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ]
+            ]
+          },
+          "b1": {
+            "type": "table",
+            "title": "Top pages",
+            "as_of": "2026-11-18T04:00:00Z",
+            "columns": ["a", "b"],
+            "rows": [
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ]
+            ]
+          },
+          "b2": {
+            "type": "table",
+            "title": "Top pages",
+            "as_of": "2026-11-18T04:00:00Z",
+            "columns": ["a", "b"],
+            "rows": [
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ]
+            ]
+          },
+          "b3": {
+            "type": "table",
+            "title": "Top pages",
+            "as_of": "2026-11-18T04:00:00Z",
+            "columns": ["a", "b"],
+            "rows": [
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ]
+            ]
+          },
+          "b4": {
+            "type": "table",
+            "title": "Top pages",
+            "as_of": "2026-11-18T04:00:00Z",
+            "columns": ["a", "b"],
+            "rows": [
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ],
+              [
+                { "$repeat": "x", "times": 140 },
+                { "$repeat": "y", "times": 140 }
+              ]
+            ]
+          }
+        }
+      },
+      "ok": false,
+      "code": "too_large",
+      "path": "/blocks"
+    },
+    {
+      "name": "run: minimal",
+      "validate": "run",
+      "input": {
+        "id": "run-1",
+        "trigger": "scheduled",
+        "status": "succeeded",
+        "started_at": "2026-11-18T04:00:00Z",
+        "ended_at": "2026-11-18T04:01:00Z"
+      },
+      "ok": true
+    },
+    {
+      "name": "run: every field on a failed run",
+      "validate": "run",
+      "input": {
+        "id": "run-1",
+        "trigger": "report",
+        "status": "failed",
+        "started_at": "2026-11-18T04:00:00Z",
+        "ended_at": "2026-11-18T04:01:00Z",
+        "result": "Posted 3 of 5",
+        "reason": "The login expired.",
+        "url": "https://example.com/out",
+        "outcome": "held",
+        "engine": "claude-sonnet-5-5"
+      },
+      "ok": true
+    },
+    {
+      "name": "run: every settled status",
+      "validate": "runs",
+      "input": {
+        "install": "home-1",
+        "runs": [
+          {
+            "id": "r0",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r1",
+            "trigger": "scheduled",
+            "status": "failed",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r2",
+            "trigger": "scheduled",
+            "status": "expired",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r3",
+            "trigger": "scheduled",
+            "status": "skipped",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r4",
+            "trigger": "scheduled",
+            "status": "lost",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          }
+        ]
+      },
+      "ok": true
+    },
+    {
+      "name": "run: still running",
+      "validate": "run",
+      "input": {
+        "id": "run-1",
+        "trigger": "scheduled",
+        "status": "running",
+        "started_at": "2026-11-18T04:00:00Z",
+        "ended_at": "2026-11-18T04:01:00Z"
+      },
+      "ok": false,
+      "code": "enum",
+      "path": "/status"
+    },
+    {
+      "name": "run: trigger unknown",
+      "validate": "run",
+      "input": {
+        "id": "run-1",
+        "trigger": "cron",
+        "status": "succeeded",
+        "started_at": "2026-11-18T04:00:00Z",
+        "ended_at": "2026-11-18T04:01:00Z"
+      },
+      "ok": false,
+      "code": "enum",
+      "path": "/trigger"
+    },
+    {
+      "name": "run: id missing",
+      "validate": "run",
+      "input": {
+        "trigger": "manual",
+        "status": "succeeded",
+        "started_at": "2026-11-18T04:00:00Z",
+        "ended_at": "2026-11-18T04:00:00Z"
+      },
+      "ok": false,
+      "code": "required",
+      "path": "/id"
+    },
+    {
+      "name": "run: id over 100 bytes",
+      "validate": "run",
+      "input": {
+        "id": { "$repeat": "a", "times": 101 },
+        "trigger": "scheduled",
+        "status": "succeeded",
+        "started_at": "2026-11-18T04:00:00Z",
+        "ended_at": "2026-11-18T04:01:00Z"
+      },
+      "ok": false,
+      "code": "too_long",
+      "path": "/id"
+    },
+    {
+      "name": "run: started_at missing",
+      "validate": "run",
+      "input": {
+        "id": "r",
+        "trigger": "manual",
+        "status": "succeeded",
+        "ended_at": "2026-11-18T04:00:00Z"
+      },
+      "ok": false,
+      "code": "required",
+      "path": "/started_at"
+    },
+    {
+      "name": "run: ended_at is not a time",
+      "validate": "run",
+      "input": {
+        "id": "run-1",
+        "trigger": "scheduled",
+        "status": "succeeded",
+        "started_at": "2026-11-18T04:00:00Z",
+        "ended_at": "yesterday"
+      },
+      "ok": false,
+      "code": "bad_time",
+      "path": "/ended_at"
+    },
+    {
+      "name": "run: a 300 byte result",
+      "validate": "run",
+      "input": {
+        "id": "run-1",
+        "trigger": "scheduled",
+        "status": "succeeded",
+        "started_at": "2026-11-18T04:00:00Z",
+        "ended_at": "2026-11-18T04:01:00Z",
+        "result": { "$repeat": "a", "times": 300 }
+      },
+      "ok": true
+    },
+    {
+      "name": "run: a result over 300 bytes",
+      "validate": "run",
+      "input": {
+        "id": "run-1",
+        "trigger": "scheduled",
+        "status": "succeeded",
+        "started_at": "2026-11-18T04:00:00Z",
+        "ended_at": "2026-11-18T04:01:00Z",
+        "result": { "$repeat": "a", "times": 301 }
+      },
+      "ok": false,
+      "code": "too_long",
+      "path": "/result"
+    },
+    {
+      "name": "run: a result with a newline",
+      "validate": "run",
+      "input": {
+        "id": "run-1",
+        "trigger": "scheduled",
+        "status": "succeeded",
+        "started_at": "2026-11-18T04:00:00Z",
+        "ended_at": "2026-11-18T04:01:00Z",
+        "result": "one\ntwo"
+      },
+      "ok": false,
+      "code": "not_one_line",
+      "path": "/result"
+    },
+    {
+      "name": "run: a result with a tab",
+      "validate": "run",
+      "input": {
+        "id": "run-1",
+        "trigger": "scheduled",
+        "status": "succeeded",
+        "started_at": "2026-11-18T04:00:00Z",
+        "ended_at": "2026-11-18T04:01:00Z",
+        "result": "one\ttwo"
+      },
+      "ok": false,
+      "code": "not_one_line",
+      "path": "/result"
+    },
+    {
+      "name": "run: a result with an escape character",
+      "validate": "run",
+      "input": {
+        "id": "run-1",
+        "trigger": "scheduled",
+        "status": "succeeded",
+        "started_at": "2026-11-18T04:00:00Z",
+        "ended_at": "2026-11-18T04:01:00Z",
+        "result": "\u001b[31mred"
+      },
+      "ok": false,
+      "code": "not_one_line",
+      "path": "/result"
+    },
+    {
+      "name": "run: a reason on a succeeded run",
+      "validate": "run",
+      "input": {
+        "id": "run-1",
+        "trigger": "scheduled",
+        "status": "succeeded",
+        "started_at": "2026-11-18T04:00:00Z",
+        "ended_at": "2026-11-18T04:01:00Z",
+        "reason": "The login expired."
+      },
+      "ok": false,
+      "code": "shape",
+      "path": "/reason"
+    },
+    {
+      "name": "run: a reason over 300 bytes",
+      "validate": "run",
+      "input": {
+        "id": "run-1",
+        "trigger": "scheduled",
+        "status": "failed",
+        "started_at": "2026-11-18T04:00:00Z",
+        "ended_at": "2026-11-18T04:01:00Z",
+        "reason": { "$repeat": "a", "times": 301 }
+      },
+      "ok": false,
+      "code": "too_long",
+      "path": "/reason"
+    },
+    {
+      "name": "run: a url that is not http",
+      "validate": "run",
+      "input": {
+        "id": "run-1",
+        "trigger": "scheduled",
+        "status": "succeeded",
+        "started_at": "2026-11-18T04:00:00Z",
+        "ended_at": "2026-11-18T04:01:00Z",
+        "url": "file:///etc/passwd"
+      },
+      "ok": false,
+      "code": "bad_url",
+      "path": "/url"
+    },
+    {
+      "name": "run: outcome unknown",
+      "validate": "run",
+      "input": {
+        "id": "run-1",
+        "trigger": "scheduled",
+        "status": "succeeded",
+        "started_at": "2026-11-18T04:00:00Z",
+        "ended_at": "2026-11-18T04:01:00Z",
+        "outcome": "won"
+      },
+      "ok": false,
+      "code": "enum",
+      "path": "/outcome"
+    },
+    {
+      "name": "run: engine over 100 bytes",
+      "validate": "run",
+      "input": {
+        "id": "run-1",
+        "trigger": "scheduled",
+        "status": "succeeded",
+        "started_at": "2026-11-18T04:00:00Z",
+        "ended_at": "2026-11-18T04:01:00Z",
+        "engine": { "$repeat": "a", "times": 101 }
+      },
+      "ok": false,
+      "code": "too_long",
+      "path": "/engine"
+    },
+    {
+      "name": "run: a prompt is refused",
+      "validate": "run",
+      "input": {
+        "id": "run-1",
+        "trigger": "scheduled",
+        "status": "succeeded",
+        "started_at": "2026-11-18T04:00:00Z",
+        "ended_at": "2026-11-18T04:01:00Z",
+        "prompt": "do the thing"
+      },
+      "ok": false,
+      "code": "unknown_field",
+      "path": "/prompt"
+    },
+    {
+      "name": "run: a transcript is refused",
+      "validate": "run",
+      "input": {
+        "id": "run-1",
+        "trigger": "scheduled",
+        "status": "succeeded",
+        "started_at": "2026-11-18T04:00:00Z",
+        "ended_at": "2026-11-18T04:01:00Z",
+        "transcript": "..."
+      },
+      "ok": false,
+      "code": "unknown_field",
+      "path": "/transcript"
+    },
+    {
+      "name": "run: a thread id is refused",
+      "validate": "run",
+      "input": {
+        "id": "run-1",
+        "trigger": "scheduled",
+        "status": "succeeded",
+        "started_at": "2026-11-18T04:00:00Z",
+        "ended_at": "2026-11-18T04:01:00Z",
+        "thread_id": "t-1"
+      },
+      "ok": false,
+      "code": "unknown_field",
+      "path": "/thread_id"
+    },
+    {
+      "name": "run: raw error text is refused",
+      "validate": "run",
+      "input": {
+        "id": "run-1",
+        "trigger": "scheduled",
+        "status": "failed",
+        "started_at": "2026-11-18T04:00:00Z",
+        "ended_at": "2026-11-18T04:01:00Z",
+        "error": "Error: ENOENT"
+      },
+      "ok": false,
+      "code": "unknown_field",
+      "path": "/error"
+    },
+    {
+      "name": "runs: 30 rows",
+      "validate": "runs",
+      "input": {
+        "install": "home-1",
+        "runs": [
+          {
+            "id": "r0",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r1",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r2",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r3",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r4",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r5",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r6",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r7",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r8",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r9",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r10",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r11",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r12",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r13",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r14",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r15",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r16",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r17",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r18",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r19",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r20",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r21",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r22",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r23",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r24",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r25",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r26",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r27",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r28",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r29",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          }
+        ]
+      },
+      "ok": true
+    },
+    {
+      "name": "runs: 31 rows",
+      "validate": "runs",
+      "input": {
+        "install": "home-1",
+        "runs": [
+          {
+            "id": "r0",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r1",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r2",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r3",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r4",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r5",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r6",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r7",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r8",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r9",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r10",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r11",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r12",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r13",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r14",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r15",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r16",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r17",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r18",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r19",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r20",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r21",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r22",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r23",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r24",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r25",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r26",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r27",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r28",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r29",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r30",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          }
+        ]
+      },
+      "ok": false,
+      "code": "too_many",
+      "path": "/runs"
+    },
+    {
+      "name": "runs: the bad row is named",
+      "validate": "runs",
+      "input": {
+        "install": "home-1",
+        "runs": [
+          {
+            "id": "run-1",
+            "trigger": "scheduled",
+            "status": "succeeded",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          },
+          {
+            "id": "r2",
+            "trigger": "scheduled",
+            "status": "running",
+            "started_at": "2026-11-18T04:00:00Z",
+            "ended_at": "2026-11-18T04:01:00Z"
+          }
+        ]
+      },
+      "ok": false,
+      "code": "enum",
+      "path": "/runs/1/status"
+    },
+    {
+      "name": "runs: install missing",
+      "validate": "runs",
+      "input": { "runs": [] },
+      "ok": false,
+      "code": "required",
+      "path": "/install"
+    }
+  ]
+}

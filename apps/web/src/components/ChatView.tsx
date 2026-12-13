@@ -341,6 +341,13 @@ import {
 } from "../state/entities";
 import { useEnvironmentShellHasSnapshot } from "../state/shell";
 import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
+import { ZmQuestionRail } from "../zm/ZmQuestionRail";
+import { ZmOwedRow } from "../zm/ZmOwedRow";
+import { ZmIssueStage } from "../zm/ZmIssueStage";
+import { useIssueCoversChat } from "../zm/zmIssueNav";
+import { ZmKeptWorktreeLine } from "../zm/keptWorktrees/ZmKeptWorktreeLine";
+import { cloudRunRepo, machineOnlySendBlock } from "../zm/cloudRunOn/cloudRunOn.logic";
+import { useZmCloudRunComposer } from "../zm/cloudRunOn/ZmCloudRunOn";
 import {
   buildComposerPromptHistoryEntries,
   type ComposerPromptHistory,
@@ -1520,6 +1527,10 @@ export default function ChatView(props: ChatViewProps) {
     activeProjectIsScratch && draftId !== null,
   );
   const hasMultipleEnvironments = logicalProjectEnvironments.length > 1;
+  const zmCloudRun = useZmCloudRunComposer(
+    activeThread?.environmentId ?? null,
+    cloudRunRepo(activeProject?.repositoryIdentity),
+  );
   const canAutoBalanceEnvironments = hasMultipleEnvironments && !activeProjectIsScratch;
   const activeEnvironmentOption =
     logicalProjectEnvironments.find(
@@ -1527,7 +1538,7 @@ export default function ChatView(props: ChatViewProps) {
     ) ?? null;
   const showComposerEnvironmentIndicator = shouldShowEnvironmentIndicator({
     activeEnvironment: activeEnvironmentOption,
-    canPickEnvironment: hasMultipleEnvironments,
+    canPickEnvironment: hasMultipleEnvironments || zmCloudRun.offered,
   });
 
   const pullRequestLinking = usePullRequestLinking(environmentId);
@@ -1602,7 +1613,10 @@ export default function ChatView(props: ChatViewProps) {
   // rule out a started thread: one whose machine is offline never loads its
   // messages, so it would otherwise be offered a machine picker that does nothing.
   const canChangeEnvironment =
-    hasMultipleEnvironments && !envLocked && draftId !== null && !draftThread?.promotedTo;
+    (hasMultipleEnvironments || zmCloudRun.offered) &&
+    !envLocked &&
+    draftId !== null &&
+    !draftThread?.promotedTo;
 
   const loadBalancingSettings = useClientSettings((settings) => ({
     loadBalancingEnabled: settings.loadBalancingEnabled,
@@ -3092,6 +3106,9 @@ export default function ChatView(props: ChatViewProps) {
     const fallbackWindow = fallback
       ? `${fallback.provider.instanceId}:${fallback.resetsAt ?? ""}`
       : null;
+    const fallbackProvider = providerStatuses.find(
+      (provider) => provider.instanceId === fallbackSelection?.instanceId,
+    );
     const fallbackItems: ComposerBannerStackItem[] =
       fallback &&
       fallbackSelection &&
@@ -3101,10 +3118,12 @@ export default function ChatView(props: ChatViewProps) {
             modelFallbackBannerItem(
               {
                 fallbackModelName:
-                  providerStatuses
-                    .find((provider) => provider.instanceId === fallbackSelection.instanceId)
-                    ?.models.find((model) => model.slug === fallbackSelection.model)?.name ??
-                  fallbackSelection.model,
+                  fallbackProvider?.models.find((model) => model.slug === fallbackSelection.model)
+                    ?.name ?? fallbackSelection.model,
+                fallbackProviderName:
+                  fallbackProvider?.displayName ??
+                  fallbackProvider?.driver ??
+                  fallbackSelection.instanceId,
                 defaultProviderName: fallback.provider.displayName ?? fallback.provider.driver,
                 defaultModelName:
                   fallback.provider.models.find((model) => model.slug === defaultSelection.model)
@@ -3151,6 +3170,7 @@ export default function ChatView(props: ChatViewProps) {
         ...heldSendItems,
         ...systemComposerBannerItems,
         ...handoffItems,
+        ...zmCloudRun.bannerItems,
       ];
     }
     return [
@@ -3164,6 +3184,7 @@ export default function ChatView(props: ChatViewProps) {
       ...heldSendItems,
       ...systemComposerBannerItems,
       ...handoffItems,
+      ...zmCloudRun.bannerItems,
       branchMismatchBannerItem(
         {
           mismatchKey: activeBranchMismatchKey,
@@ -3347,7 +3368,8 @@ export default function ChatView(props: ChatViewProps) {
     copyActiveThreadReferenceStable,
   ]);
 
-  usePasteToFocusComposer(embedded ? null : activeThreadId, composerRef);
+  usePasteToFocusComposer(embedded ? null : activeThreadId, composerRef, composerOverlayElement);
+  const zmIssueCoversChat = useIssueCoversChat(embedded ? null : activeThreadRef);
   // A delegated task is a remote thread's subagent.
   const isSubagentThread =
     activeThread?.lineage.relationshipToParent === "subagent" || delegatedFrom !== null;
@@ -4054,6 +4076,16 @@ export default function ChatView(props: ChatViewProps) {
             />
           </header>
         )}
+        {embedded ? null : (
+          <ZmKeptWorktreeLine
+            threadRef={activeThreadRef}
+            finished={
+              serverThread !== null &&
+              (serverThread.archivedAt != null || serverThread.settledOverride === "settled")
+            }
+            onReviewChanges={openChangesFromThreadPanelStable}
+          />
+        )}
 
         <div className="relative flex min-h-0 min-w-0 flex-1">
           <ThreadFindCanvas
@@ -4072,6 +4104,8 @@ export default function ChatView(props: ChatViewProps) {
             detailsCardTopInset={isThreadFindActive ? THREAD_FIND_BAR_RESERVED_HEIGHT : 0}
             composerOverlayElement={isDraftHeroState ? null : composerOverlayElement}
             data-chat-workspace-drop-target="true"
+            inert={zmIssueCoversChat}
+            data-zm-issue-covered={zmIssueCoversChat || undefined}
             onDragEnter={workspaceFileDropHandlers.onDragEnter}
             onDragOver={workspaceFileDropHandlers.onDragOver}
             onDragLeave={workspaceFileDropHandlers.onDragLeave}
@@ -4283,6 +4317,11 @@ export default function ChatView(props: ChatViewProps) {
                     }
                   >
                     <ChildThreadApprovals threadRef={activeThreadRef} />
+                    <ZmQuestionRail threadRef={activeThreadRef} />
+                    <ZmOwedRow
+                      threadRef={activeThreadRef}
+                      turnEnded={latestRunSettled && !isWorking}
+                    />
                     <div className="relative">
                       <ComposerSurface.Shell contextRow={showComposerContextStrip}>
                         <ComposerSurface.Host
@@ -4359,21 +4398,28 @@ export default function ChatView(props: ChatViewProps) {
                                 sendDisabledReason={
                                   !canOperateThread
                                     ? gt`This connection cannot change threads.`
-                                    : ((missingWorkspace && !queuedRunEdit.isEditing
-                                        ? gt`Workspace folder missing`
-                                        : null) ??
+                                    : (machineOnlySendBlock(
+                                        zmCloudRun.chosen,
+                                        missingWorkspace && !queuedRunEdit.isEditing
+                                          ? gt`Workspace folder missing`
+                                          : null,
+                                      ) ??
                                       threadHandoffSendBlockReason(activeThreadShell, messages) ??
                                       (isEnvironmentChanging
                                         ? gt`Preparing machine`
-                                        : isRevertingCheckpoint
-                                          ? gt`Rewinding conversation`
-                                          : feedbackUploading
-                                            ? gt`Sending feedback`
-                                            : threadDetailLoading
-                                              ? gt`Messages loading`
-                                              : worktreeSetupBlocksSend
-                                                ? gt`Preparing worktree`
-                                                : projectCloneSendBlockReason))
+                                        : // A cloud run starts no thread, so the thread's own states do not hold it.
+                                          (machineOnlySendBlock(
+                                            zmCloudRun.chosen,
+                                            isRevertingCheckpoint
+                                              ? gt`Rewinding conversation`
+                                              : feedbackUploading
+                                                ? gt`Sending feedback`
+                                                : threadDetailLoading
+                                                  ? gt`Messages loading`
+                                                  : worktreeSetupBlocksSend
+                                                    ? gt`Preparing worktree`
+                                                    : null,
+                                          ) ?? projectCloneSendBlockReason)))
                                 }
                                 isPreparingWorktree={isPreparingWorktree && !sendQueuesBehindSetup}
                                 scrollToEndShown={showScrollToBottom && !isThreadFindActive}
@@ -4536,7 +4582,7 @@ export default function ChatView(props: ChatViewProps) {
                                       : undefined
                                   }
                                   availableEnvironments={logicalProjectEnvironments}
-                                  {...(isServerThread
+                                  {...(isServerThread || zmCloudRun.chosen
                                     ? {}
                                     : {
                                         trailing: (
@@ -4683,6 +4729,9 @@ export default function ChatView(props: ChatViewProps) {
               </>
             )}
           </ThreadFindCanvas>
+          {embedded || !activeThreadRef ? null : (
+            <ZmIssueStage threadRef={activeThreadRef} focusComposer={focusComposerStable} />
+          )}
         </div>
 
         {embedded ? null : (
@@ -4762,6 +4811,7 @@ export default function ChatView(props: ChatViewProps) {
           onAddDevice={addDeviceSurfaceStable}
           onAddSubagents={isServerThread ? addSubagentsSurfaceStable : undefined}
           onAddSideChat={sideChatsOffered ? openSideChatStable : undefined}
+          onAddExtension={(id) => useRightPanelStore.getState().openExtension(activeThreadRef, id)}
           browserAvailable={canOperatePreview && browserAvailable}
           terminalAvailable={activeProject !== null && canOperateTerminal}
           diffAvailable={diffAvailable}

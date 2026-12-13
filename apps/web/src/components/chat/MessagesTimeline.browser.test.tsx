@@ -104,6 +104,10 @@ vi.mock(import("~/state/query"), async (original) => ({
     refresh: () => {},
   })) as never,
 }));
+// zm (ZM-SEAMS.md): the query mock answers every query, so issue-id shaped words stay plain text.
+vi.mock(import("~/zm/issueIds/ZmIssueIdLink"), () => ({
+  ZmIssueIdLink: (props) => props.children,
+}));
 
 const stubbedAsset = vi.hoisted(() => ({ url: "", failed: false }));
 vi.mock(import("~/assets/assetUrls"), async (original) => {

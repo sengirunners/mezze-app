@@ -267,6 +267,7 @@ export const PeerLinkRequestAnswerInput = Schema.Struct({
 export type PeerLinkRequestAnswerInput = typeof PeerLinkRequestAnswerInput.Type;
 
 const PEER_LINK_REQUEST_FAILURE_MESSAGES = {
+  link_failed: "Could not link the environment. Try again.",
   load_failed: "Could not load the link request.",
   not_found: "This link request no longer exists.",
   already_answered: "This link request was already answered.",
@@ -281,18 +282,20 @@ export const PeerLinkRequestFailureReason = Schema.Literals(
 export type PeerLinkRequestFailureReason = typeof PeerLinkRequestFailureReason.Type;
 
 /**
- * Answering a link request failed before anything was linked. A link the
- * other environment refused is not this error: the card records it as failed.
+ * A failed answer leaves the card pending so the user can retry or decline.
  */
 export class PeerLinkRequestError extends Schema.TaggedError<PeerLinkRequestError>()(
   "PeerLinkRequestError",
   {
     reason: PeerLinkRequestFailureReason,
+    failure: Schema.optionalKey(Schema.String),
     cause: Schema.optionalKey(Schema.Defect()),
   },
 ) {
   override get message(): string {
-    return PEER_LINK_REQUEST_FAILURE_MESSAGES[this.reason];
+    return this.reason === "link_failed" && this.failure !== undefined
+      ? this.failure
+      : PEER_LINK_REQUEST_FAILURE_MESSAGES[this.reason];
   }
 }
 

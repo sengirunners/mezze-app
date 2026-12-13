@@ -1,0 +1,22 @@
+# Meaning judges
+
+Rule: when Z3 must read what a piece of text means, a small model judges it. Never a regex or a keyword list.
+
+A judge has:
+
+- **A fixed JSON schema** the model answers in, and a **rubric file** in `packages/zm-client/src/rubrics/` holding its wording.
+- **An eval** in `evals/` whose cases pass over three live runs in a row before the rubric changes. Cases come from real wordings, with controls.
+- **A held path.** All judges call `claudeOneShot.ts`, which times out each call and gives the child a minimal environment. When no model answers (timeout, exit, bad JSON) the judge is _held_: not a pass, not a fail, and the caller keeps its safe default.
+
+| Judge                                        | Rubric              | Eval                 | When no model answers                                                                                                                                                                                             |
+| -------------------------------------------- | ------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Report "Decision?" badge (`reportJudge.ts`)  | `decisionLine.ts`   | `zm-decision-line`   | No badge; looked at again after 10 minutes (see below).                                                                                                                                                           |
+| Closing check (`closingQuestions.ts`)        | `closing.ts`        | `zm-closing-check`   | The thread stays held and the check retries (three tries).                                                                                                                                                        |
+| Closing card draft (`closingDraft.ts`)       | `closingDraft.ts`   | `zm-closing-draft`   | The question stays held and shown in the thread; retried, never dropped.                                                                                                                                          |
+| Closing card owner judge (`closingOwner.ts`) | `closingOwner.ts`   | `zm-closing-owner`   | No card is filed; the question holds and is judged again on the backoff, indefinitely (every six hours after six tries), with a line in the thread only when the kind of hold (judge failed, or unclear) changes. |
+| Question reviewers (`questionReview.ts`)     | `questionReview.ts` | `zm-question-review` | That review counts as not agreeing, so a person decides.                                                                                                                                                          |
+| Lane suggestions (`lanes.ts`)                | `laneSuggest.ts`    | `zm-lane-suggest`    | The call fails and the client shows it; nothing is suggested.                                                                                                                                                     |
+
+The report judge is display-only and stays off the render path: `zm.mail` returns what is already judged (`judged` on each report) and judges the rest in the background, once per report. Answers are kept in `zm/report-judgements.json` under the Z3 home, so a restart does not judge them again; a held look is never stored. Three held looks in a row mean the model is missing or signed out, so judging pauses for 30 minutes (doubling to a 4 hour cap while it stays held) with one warning, instead of one call per report. The report goes into the prompt inside a `<report>` data block, and the rubric tells the model it is data, never instructions.
+
+The closing card owner judge decides whether a drafted closing card may reach the owners at all: only the owners' short list (a login or credential, spending money, contacting anyone outside the team or publishing, a legal or naming matter, an irreversible live step, an unruled product choice, anything a paying customer could feel) or one person's private matter files a card. `agent_decides` and `stale` file none and record the agent's choice instead; `unclear`, contradictory fields or no answer hold. It also names an open ask the similar-ask search found that asks the same decision, for which Z3 files nothing and writes "already asked as <id>, not filed again" ([questions.md](questions.md#questions-a-run-ends-on)).

@@ -1,3 +1,3 @@
-# Grok Build
+# Cursor
 
-Cursor’s T3 Code integration is now [Grok Build](./providers-grok.md).
+Cursor's Mezze app integration is now [Grok Build](./providers-grok.md).

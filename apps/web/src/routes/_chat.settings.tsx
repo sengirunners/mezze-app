@@ -28,6 +28,8 @@ import {
   getThreadAutoSettlementSearchAvailability,
   isSettingsSearchScopeAvailable,
 } from "../components/settings/settingsSearch";
+import { redirectToDockedZmSettings } from "../zm/settingsDock/settingsDock";
+import { ZmSettingsDockButton } from "../zm/settingsDock/ZmSettingsSurface";
 
 function RestoreDeviceDefaultsButton({ onRestored }: { onRestored: () => void }) {
   const { changedSettingLabels, restoreDefaults } = useSettingsRestore(onRestored);
@@ -168,6 +170,7 @@ function SettingsContentLayout() {
                   onRestored={() => setRestoreSignal((value) => value + 1)}
                 />
               ) : null}
+              <ZmSettingsDockButton href={location.href} />
               <AppRouteModalClose />
             </div>
           </header>
@@ -220,6 +223,9 @@ function SettingsRouteLayout() {
 export const Route = createFileRoute("/_chat/settings")({
   validateSearch: validateSettingsRouteSearch,
   search: { middlewares: [retainSettingsScope] },
-  beforeLoad: redirectSettingsEntry,
+  beforeLoad: (context) => {
+    redirectSettingsEntry(context);
+    redirectToDockedZmSettings(context.location);
+  },
   component: SettingsRouteLayout,
 });

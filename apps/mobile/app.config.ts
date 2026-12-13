@@ -2,6 +2,7 @@ import type { ExpoConfig } from "expo/config";
 
 import { BRAND_ASSET_PATHS } from "../../scripts/lib/brand-assets.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
+import { applyZ3MobileConfig } from "../../packages/zm-brand/src/mobile.ts";
 
 type AppVariant = "development" | "preview" | "production";
 
@@ -509,4 +510,5 @@ const config: ExpoConfig = {
   },
 };
 
+applyZ3MobileConfig(config, APP_VARIANT);
 export default config;

@@ -89,6 +89,7 @@ const {
   }>,
 }));
 
+vi.mock("@t3tools/zm-brand", () => ({ Z3: { starRepository: "owner/repo" } }));
 function getConnectionAtom(environmentId: EnvironmentId) {
   let atom = registryState.connectionAtoms.get(environmentId);
   if (!atom) {

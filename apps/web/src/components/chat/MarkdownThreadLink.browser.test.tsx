@@ -21,6 +21,7 @@ const state = vi.hoisted(() => ({
   linked: new Map<string, string>(),
   connected: [] as Array<string>,
 }));
+vi.mock("@t3tools/zm-brand/hosted", () => ({ t3HostedServices: true }));
 vi.mock(import("../../state/entities"), () => ({
   useThreadShell: ((ref: { environmentId: string } | null) =>
     ref?.environmentId === "remote"

@@ -72,6 +72,7 @@ import { useLiveRefresh } from "../../hooks/useLiveRefresh";
 import { m as resolveMessage } from "../../i18n/messages";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useSearchableSetting } from "./settingsSearch";
+import { ZmEnvironmentsNote } from "../../zm/environments/ZmEnvironmentsNote";
 
 // Console log labels for the atom commands.
 const UNLINK_COMMAND_LABEL = "unlink environment";
@@ -146,6 +147,7 @@ export function LinkedEnvironmentsSettings({
         ) : null
       }
     >
+      <ZmEnvironmentsNote section="linked" host={environmentLabel} />
       {links.error ? (
         <SettingsRow title={gt`Could not load linked environments`} description={links.error} />
       ) : !links.data ? (

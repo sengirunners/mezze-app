@@ -40,6 +40,7 @@ import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
 import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
 import * as ThreadManagement from "./orchestration-v2/ThreadManagementService.ts";
 import * as TerminalManager from "./terminal/Manager.ts";
+import * as ProjectSetupScriptRunner from "./project/ProjectSetupScriptRunner.ts";
 import { CodexProviderCapabilitiesV2 } from "./orchestration-v2/Adapters/CodexAdapterV2.ts";
 import { ServerActivation } from "./serverActivation.ts";
 import { withTurnStartLease } from "./workspace/workspaceLease.ts";
@@ -368,6 +369,8 @@ const cleanupFixture = (
       remove: () => Effect.succeed({ removed: [], kept: [] }),
     };
     let events: Stream.Stream<OrchestrationV2DomainEvent> = Stream.empty;
+    let settleScript: Effect.Effect<ProjectSetupScriptRunner.ProjectSetupScriptCompletion> | null =
+      null;
     const activated = yield* Deferred.make<void>();
     const context = yield* Layer.build(StorageCleanup.layer).pipe(
       Effect.provideService(GitVcsDriver.GitVcsDriver, {
@@ -401,6 +404,7 @@ const cleanupFixture = (
             projectRoots.map((workspaceRoot, index) => ({
               id: ProjectId.make(`project-${index + 1}`),
               workspaceRoot,
+              scripts: [],
             })),
           ),
       } as unknown as ProjectStore.ProjectStoreV2["Service"]),
@@ -523,8 +527,26 @@ const cleanupFixture = (
               ) ?? null,
           ),
       } as unknown as GitManager.GitManager["Service"]),
+      Effect.provideService(ProjectSetupScriptRunner.ProjectSetupScriptRunner, {
+        runForThread: (input) =>
+          Effect.sync(() =>
+            input.trigger !== "settle" || settleScript === null
+              ? ({ status: "no-script" } as const)
+              : ({
+                  status: "started",
+                  scriptId: "teardown",
+                  scriptName: "Teardown",
+                  scriptCommand: "teardown",
+                  terminalId: "settle-teardown",
+                  cwd: input.worktreePath,
+                  async: true,
+                  completion: settleScript,
+                } as const),
+          ),
+      }),
       Effect.provideService(TerminalManager.TerminalManager, {
         listMetadata: Effect.sync(() => terminals),
+        close: () => Effect.void,
       } as unknown as TerminalManager.TerminalManager["Service"]),
       Effect.provideService(PendingSettleScripts.PendingSettleScripts, {
         has: (threadId) => pendingSettleThreadIds.includes(threadId),
@@ -591,6 +613,11 @@ const cleanupFixture = (
       },
       setThreads: (next: typeof threads) => {
         threads = next;
+      },
+      setSettleScript: (
+        completion: Effect.Effect<ProjectSetupScriptRunner.ProjectSetupScriptCompletion> | null,
+      ) => {
+        settleScript = completion;
       },
       setBranchPullRequests: (next: typeof branchPullRequests) => {
         branchPullRequests = next;
@@ -1744,6 +1771,7 @@ describe("subagent worktree ownership", () => {
           worktreeOnMerge: true,
           worktreeOnDelete: true,
           worktreeAfterDays: 30,
+          worktreeSettledAfterDays: null,
         });
         const { repo, worktree, command, fs } = fixture;
         const remote = yield* fs.makeTempDirectoryScoped({ prefix: "cleanup-remote-" });
@@ -2737,6 +2765,7 @@ describe("storage cleanup reports and local file policies", () => {
         const fixture = yield* cleanupFixture({
           ...DEFAULT_SERVER_SETTINGS.storageCleanup,
           worktreeAfterDays: days,
+          worktreeSettledAfterDays: null,
           worktreeOnDelete: true,
         });
         fixture.setThreads([
@@ -2960,6 +2989,32 @@ describe("storage cleanup reports and local file policies", () => {
       }),
     ),
   );
+  it.live.each(["--assume-unchanged", "--skip-worktree"] as const)(
+    "keeps a worktree whose flagged file matches the index (%s)",
+    (flag) =>
+      runCleanupTest(
+        Effect.gen(function* () {
+          const { service, fs, worktree, command } = yield* cleanupFixture();
+          yield* command(worktree, ["update-index", flag, "tracked.txt"]);
+          expect((yield* service.runNow).entries[0]).toMatchObject({
+            outcome: "kept",
+            reason: "Has hidden edits (tracked.txt)",
+          });
+          expect(yield* fs.exists(worktree)).toBe(true);
+        }),
+      ),
+  );
+  it.live("removes a worktree whose only flagged files are outside a sparse checkout", () =>
+    runCleanupTest(
+      Effect.gen(function* () {
+        const { service, fs, worktree, command } = yield* cleanupFixture();
+        yield* command(worktree, ["config", "core.sparseCheckout", "true"]);
+        yield* command(worktree, ["update-index", "--skip-worktree", "tracked.txt"]);
+        yield* fs.remove(`${worktree}/tracked.txt`);
+        expect((yield* service.runNow).entries[0]).toMatchObject({ outcome: "removed" });
+      }),
+    ),
+  );
   it.live.each([
     ["any-local-files", ".env", "kept"],
     ["uncommitted-changes", ".env", "removed"],
@@ -2977,6 +3032,10 @@ describe("storage cleanup reports and local file policies", () => {
           allocatedBytes(fs, `${worktree}/${name}`),
         );
         const bytes = sizes.reduce((sum, size) => sum + size, 0);
+        // The thread's Worktree kept chip asks the same rule (zm-xbqs.3).
+        expect(yield* service.zmLocalChanges(worktree, ProjectId.make("project-1"))).toEqual(
+          outcome === "removed" ? null : { files: file === ".env" ? 0 : 1 },
+        );
         const report = yield* service.runNow;
         yield* service.drain;
         expect(report.trigger).toBe("manual");
@@ -3486,5 +3545,240 @@ describe("settled worktree rechecks", () => {
           expect(yield* fixture.fs.exists(fixture.worktree)).toBe(true);
         }),
       ),
+  );
+});
+
+describe("settle script before worktree removal", () => {
+  const settledFixture = Effect.gen(function* () {
+    yield* TestClock.setTime(NOW_MS);
+    const fixture = yield* cleanupFixture({
+      ...DEFAULT_SERVER_SETTINGS.storageCleanup,
+      worktreeSettledAfterDays: 0,
+    });
+    fixture.setThreads([
+      shell({ branch: "feature", worktreePath: fixture.worktree, settledAt: at(0) }),
+    ]);
+    return fixture;
+  });
+  // The script exits with this code; `ranInWorktree` says the worktree was still there.
+  const settleScript = (
+    fixture: Effect.Success<typeof settledFixture>,
+    exitCode: number | null,
+  ) => {
+    const run = { ranInWorktree: false };
+    fixture.setSettleScript(
+      fixture.fs.exists(fixture.worktree).pipe(
+        Effect.orDie,
+        Effect.map((exists) => {
+          run.ranInWorktree = exists;
+          return { exitCode, durationMs: 0 };
+        }),
+      ),
+    );
+    return run;
+  };
+
+  it.effect.each([
+    { name: "no settle script", exitCode: undefined, outcome: "removed" },
+    { name: "a settle script that exits 0", exitCode: 0, outcome: "removed" },
+    { name: "a settle script that exits 1", exitCode: 1, outcome: "kept" },
+    { name: "a settle script whose terminal ends first", exitCode: null, outcome: "kept" },
+  ] as const)("settles a worktree with $name: $outcome", ({ exitCode, outcome }) =>
+    runCleanupTest(
+      Effect.gen(function* () {
+        const fixture = yield* settledFixture;
+        const run = exitCode === undefined ? null : settleScript(fixture, exitCode);
+        const report = yield* fixture.service.runNow;
+        expect(report.entries[0]).toMatchObject({
+          outcome,
+          reason: outcome === "kept" ? "Teardown failed" : "Settled for 0 days",
+        });
+        expect(run?.ranInWorktree ?? true).toBe(true);
+        expect(yield* fixture.fs.exists(fixture.worktree)).toBe(outcome === "kept");
+      }),
+    ),
+  );
+
+  it.effect.each(["uncommitted-changes", "tracked-changes"] as const)(
+    "keeps a worktree under %s when its settle script adds a nested worktree",
+    (policy) =>
+      runCleanupTest(
+        Effect.gen(function* () {
+          const fixture = yield* settledFixture;
+          fixture.setPolicy(policy);
+          yield* fixture.fs.writeFileString(`${fixture.repo}/.git/info/exclude`, ".claude/\n");
+          const nested = `${fixture.worktree}/.claude/worktrees/x`;
+          fixture.setSettleScript(
+            Effect.gen(function* () {
+              yield* fixture.command(fixture.repo, ["worktree", "add", "-b", "nested-x", nested]);
+              yield* fixture.fs.writeFileString(`${nested}/untracked.txt`, "nested work\n");
+              return { exitCode: 0, durationMs: 0 };
+            }).pipe(Effect.orDie),
+          );
+          const report = yield* fixture.service.runNow;
+          expect(report.entries[0]).toMatchObject({
+            outcome: "kept",
+            reason: "Contains a nested Git repository",
+          });
+          expect(yield* fixture.fs.readFileString(`${nested}/untracked.txt`)).toBe("nested work\n");
+        }),
+      ),
+  );
+
+  it.effect.each(["--assume-unchanged", "--skip-worktree"] as const)(
+    "keeps the worktree when the settle script hides an edit behind %s",
+    (flag) =>
+      runCleanupTest(
+        Effect.gen(function* () {
+          const fixture = yield* settledFixture;
+          yield* fixture.fs.writeFileString(`${fixture.worktree}/tracked.txt`, "edited\n");
+          yield* fixture.command(fixture.worktree, ["add", "tracked.txt"]);
+          yield* fixture.command(fixture.worktree, ["commit", "-m", "edit"]);
+          fixture.setSettleScript(
+            fixture
+              .command(fixture.worktree, ["update-index", flag, "tracked.txt"])
+              .pipe(Effect.as({ exitCode: 0, durationMs: 0 }), Effect.orDie),
+          );
+          expect((yield* fixture.service.runNow).entries[0]).toMatchObject({
+            outcome: "kept",
+            reason: "Has hidden edits (tracked.txt)",
+          });
+          expect(yield* fixture.fs.exists(fixture.worktree)).toBe(true);
+        }),
+      ),
+  );
+
+  it.effect("removes the worktree only after a settle script running past a minute exits", () =>
+    runCleanupTest(
+      Effect.gen(function* () {
+        const fixture = yield* settledFixture;
+        const started = yield* Deferred.make<void>();
+        const exited =
+          yield* Deferred.make<ProjectSetupScriptRunner.ProjectSetupScriptCompletion>();
+        fixture.setSettleScript(
+          Deferred.succeed(started, undefined).pipe(Effect.andThen(Deferred.await(exited))),
+        );
+        const run = yield* fixture.service.runNow.pipe(Effect.forkChild);
+        yield* Deferred.await(started);
+        yield* TestClock.adjust("90 seconds");
+        expect(yield* fixture.fs.exists(fixture.worktree)).toBe(true);
+        yield* Deferred.succeed(exited, { exitCode: 0, durationMs: 90_000 });
+        expect((yield* Fiber.join(run)).entries[0]).toMatchObject({ outcome: "removed" });
+        expect(yield* fixture.fs.exists(fixture.worktree)).toBe(false);
+      }),
+    ),
+  );
+
+  it.effect("keeps the worktree when the settle script outlasts the teardown timeout", () =>
+    runCleanupTest(
+      Effect.gen(function* () {
+        const fixture = yield* settledFixture;
+        const started = yield* Deferred.make<void>();
+        fixture.setSettleScript(
+          Deferred.succeed(started, undefined).pipe(Effect.andThen(Effect.never)),
+        );
+        const run = yield* fixture.service.runNow.pipe(Effect.forkChild);
+        yield* Deferred.await(started);
+        yield* TestClock.adjust("10 minutes");
+        expect((yield* Fiber.join(run)).entries[0]).toMatchObject({
+          outcome: "kept",
+          reason: "Teardown failed",
+        });
+        expect(yield* fixture.fs.exists(fixture.worktree)).toBe(true);
+      }),
+    ),
+  );
+
+  it.effect(
+    "runs the settle script before the merge rule removes an unsettled thread's worktree",
+    () =>
+      runCleanupTest(
+        Effect.gen(function* () {
+          yield* TestClock.setTime(NOW_MS);
+          const fixture = yield* cleanupFixture({
+            ...DEFAULT_SERVER_SETTINGS.storageCleanup,
+            worktreeOnMerge: true,
+          });
+          fixture.setThreads([shell({ branch: "feature", worktreePath: fixture.worktree })]);
+          const remote = yield* fixture.fs.makeTempDirectoryScoped({ prefix: "cleanup-remote-" });
+          yield* fixture.command(remote, ["init", "--bare", "-b", "main"]);
+          yield* fixture.command(fixture.repo, ["remote", "add", "origin", remote]);
+          yield* fixture.command(fixture.repo, ["push", "origin", "main"]);
+          yield* fixture.fs.writeFileString(`${fixture.worktree}/tracked.txt`, "squashed work\n");
+          yield* fixture.command(fixture.worktree, ["commit", "-am", "squashed work"]);
+          const head = yield* fixture.command(fixture.worktree, ["rev-parse", "HEAD"]);
+          fixture.setBranchPullRequests({
+            feature: {
+              state: "merged",
+              headRef: "feature",
+              baseRef: "main",
+              headSha: head.stdout.trim(),
+            } as GitManager.GitBranchPullRequest,
+          });
+          const run = settleScript(fixture, 0);
+          const report = yield* fixture.service.runNow;
+          expect(report.entries[0]).toMatchObject({
+            outcome: "removed",
+            reason: "Pull request was merged",
+          });
+          expect(run.ranInWorktree).toBe(true);
+          expect(yield* fixture.fs.exists(fixture.worktree)).toBe(false);
+        }),
+      ),
+  );
+});
+
+describe("report thread state", () => {
+  it.effect.each([
+    { scenario: "settled", settled: true },
+    { scenario: "archived", settled: true },
+    { scenario: "deleted", settled: true },
+    { scenario: "subagent of a settled parent", settled: true },
+    { scenario: "running", settled: false },
+    { scenario: "unsettled", settled: false },
+  ] as const)("marks a kept worktree's thread settled: $scenario", ({ scenario, settled }) =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(NOW_MS);
+      const fixture = yield* cleanupFixture({
+        ...DEFAULT_SERVER_SETTINGS.storageCleanup,
+        worktreeAfterDays: null,
+        worktreeOnDelete: false,
+        worktreeSettledAfterDays: 8,
+      });
+      const base = { branch: "feature", worktreePath: fixture.worktree };
+      const root = shell({ ...base, settledAt: at(-DAY_MS), settledOverride: "settled" });
+      const owner =
+        scenario === "settled"
+          ? root
+          : scenario === "archived"
+            ? shell({ ...base, archivedAt: at(-DAY_MS) })
+            : scenario === "deleted"
+              ? shell({ ...base, deletedAt: at(-DAY_MS) })
+              : scenario === "running"
+                ? shell({ ...root, status: "running" })
+                : shell(base);
+      if (scenario === "subagent of a settled parent") {
+        fixture.setThreads([
+          shell({
+            ...base,
+            id: ThreadId.make("child"),
+            status: "completed",
+            lineage: {
+              parentThreadId: root.id,
+              rootThreadId: root.id,
+              relationshipToParent: "subagent",
+            },
+          }),
+          shell({ id: root.id, settledAt: root.settledAt, settledOverride: "settled" }),
+        ]);
+      } else if (scenario === "deleted") {
+        fixture.setThreads([]);
+        fixture.setDeletedThreads([owner]);
+      } else {
+        fixture.setThreads([owner]);
+      }
+      const report = yield* fixture.service.runNow;
+      expect(report.entries[0]).toMatchObject({ outcome: "kept", threadSettled: settled });
+    }).pipe(Effect.provide(cleanupTestLayer)),
   );
 });

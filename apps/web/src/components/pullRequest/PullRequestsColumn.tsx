@@ -17,6 +17,7 @@ import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
 import { PullRequestCompactFilterMenu } from "./PullRequestCompactFilterMenu";
 import type { PullRequestFilterOption } from "./PullRequestListFilters";
+import { SkinPanelBanner } from "../../zm/skinStage/SkinBanner";
 import { INVOLVEMENT_TABS, resolveFilterOptions, STATE_TABS } from "./pullRequestListOptions";
 
 function ExpandableSearch({
@@ -246,6 +247,7 @@ export function PullRequestsColumn({
         ) : null}
         {rightPanelControl}
       </WorkspacePageHeader>
+      <SkinPanelBanner panel="pull-requests" />
 
       <div
         ref={scrollRef}

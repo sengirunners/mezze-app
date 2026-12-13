@@ -220,9 +220,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`diagnostics`,
     msg({ context: "settings search keyword" })`client storage`,
     msg({ context: "settings search keyword" })`cache`,
-    msg({ context: "settings search keyword" })`legal`,
-    msg({ context: "settings search keyword" })`privacy`,
-    msg({ context: "settings search keyword" })`terms`,
+    // No legal, privacy or terms row: Z3 has no such pages yet (zm-eakh.53.24).
     msg({ context: "settings search keyword" })`open source licenses`,
   ],
 } satisfies Partial<Record<SettingsPageTarget | "account", readonly (string | Msg)[]>>;

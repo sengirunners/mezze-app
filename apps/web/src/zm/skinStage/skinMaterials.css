@@ -1,0 +1,483 @@
+/* A played skin's material: cards, status stamps, bubbles, composer, toasts and decision
+ * choices. Each skin sets --z3m-* values and the shared rules below read them. An unset one
+ * wipes the stock value, so skinMaterials.test.ts checks every skin sets them all. */
+
+/* ---- shared rules ---- */
+
+html[data-z3-skin-play] ::selection {
+  background: var(--z3m-select-bg);
+  color: var(--z3m-select-fg);
+}
+
+/* Keeps Tailwind's ring and shadow layers, so the active row's ring and the drag shadow stay. */
+html[data-z3-skin-play] [data-testid="sidebar-row-card"] {
+  border: var(--z3m-card-border);
+  border-radius: var(--z3m-card-radius);
+  box-shadow:
+    var(--z3m-card-shadow), var(--tw-inset-shadow, 0 0 #0000),
+    var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000),
+    var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow, 0 0 #0000);
+  background-image: var(--z3m-texture);
+}
+
+html[data-z3-skin-play] [data-user-message-bubble] {
+  border: var(--z3m-bubble-border);
+  border-radius: var(--z3m-bubble-radius);
+  box-shadow: var(--z3m-bubble-shadow);
+  background-image: var(--z3m-bubble-texture);
+  font-family: var(--z3m-bubble-font);
+}
+
+html[data-z3-skin-play] [data-user-message-bubble]::before {
+  content: var(--z3m-bubble-tag) var(--z3m-rank, "");
+  display: block;
+  margin-bottom: 4px;
+  color: color-mix(in srgb, var(--z3m-accent) 70%, var(--foreground));
+  font-family: var(--z3m-stamp-font);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+}
+
+html[data-z3-skin-play] [data-chat-composer-surface] {
+  border: var(--z3m-composer-border);
+  border-radius: var(--z3m-composer-radius);
+  box-shadow: var(--z3m-composer-shadow);
+}
+
+html[data-z3-skin-play]
+  [data-chat-composer-actions="right"]
+  button[type="submit"][aria-label="Submit message"] {
+  width: auto;
+  padding: 0 11px;
+  border-radius: var(--z3m-send-radius);
+}
+
+html[data-z3-skin-play]
+  [data-chat-composer-actions="right"]
+  button[type="submit"][aria-label="Submit message"]:enabled {
+  background: var(--z3m-send-bg);
+  color: var(--z3m-send-fg);
+}
+
+html[data-z3-skin-play]
+  [data-chat-composer-actions="right"]
+  button[type="submit"][aria-label="Submit message"]
+  > svg {
+  display: none;
+}
+
+html[data-z3-skin-play]
+  [data-chat-composer-actions="right"]
+  button[type="submit"][aria-label="Submit message"]::after {
+  content: var(--z3m-send-label);
+  font-family: var(--z3m-stamp-font);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+html[data-z3-skin-play] [data-slot="toast-viewport"] > [data-position] {
+  border: var(--z3m-toast-border);
+  border-left: var(--z3m-toast-bar);
+  border-radius: var(--z3m-toast-radius);
+  background-image: var(--z3m-toast-texture);
+}
+
+html[data-z3-skin-play] [data-slot="toast-title"] {
+  font-family: var(--z3m-stamp-font);
+  letter-spacing: var(--z3m-head-tracking);
+  text-transform: var(--z3m-head-case);
+}
+
+/* Status stamps: the label and icon give way to the skin's stamp; the row's aria-label keeps
+ * the stock words. */
+html[data-z3-skin-play]
+  :is(
+    [data-z3-status="done"],
+    [data-z3-status="failed"],
+    [data-z3-status="approval"],
+    [data-z3-status="input"]
+  ) {
+  gap: 0;
+  font-size: 0;
+}
+
+html[data-z3-skin-play]
+  :is(
+    [data-z3-status="done"],
+    [data-z3-status="failed"],
+    [data-z3-status="approval"],
+    [data-z3-status="input"]
+  )
+  > svg {
+  display: none;
+}
+
+html[data-z3-skin-play] [data-z3-status]::after,
+html[data-z3-skin-play] [data-z3-recommended]::after {
+  display: inline-block;
+  padding: 2px 5px;
+  border: 1.5px var(--z3m-stamp-line, solid) currentColor;
+  border-radius: var(--z3m-stamp-radius, 3px);
+  background: var(--z3m-stamp-bg, var(--background));
+  font-family: var(--z3m-stamp-font);
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: rotate(var(--z3m-stamp-rotate, 0deg));
+}
+
+html[data-z3-skin-play] [data-z3-status="done"]::after {
+  content: var(--z3m-done);
+  color: color-mix(in srgb, var(--z3m-ok) 70%, var(--foreground));
+}
+
+html[data-z3-skin-play] [data-z3-status="failed"]::after {
+  content: var(--z3m-failed);
+  color: color-mix(in srgb, var(--z3m-bad) 70%, var(--foreground));
+}
+
+html[data-z3-skin-play] [data-z3-status="approval"]::after {
+  content: var(--z3m-approval);
+  color: color-mix(in srgb, var(--z3m-warn) 70%, var(--foreground));
+}
+
+html[data-z3-skin-play] [data-z3-status="input"]::after {
+  content: var(--z3m-input);
+  color: color-mix(in srgb, var(--z3m-warn) 70%, var(--foreground));
+}
+
+/* Stamps only exist on the statuses above. */
+html[data-z3-skin-play]
+  [data-z3-status]:not(
+    [data-z3-status="done"],
+    [data-z3-status="failed"],
+    [data-z3-status="approval"],
+    [data-z3-status="input"]
+  )::after {
+  content: none;
+}
+
+/* Radius and shadow only: the stock border colour marks the chosen and recommended rows. */
+html[data-z3-skin-play] [data-z3-part="decision-choice"] {
+  position: relative;
+  border-radius: var(--z3m-card-radius);
+  box-shadow: var(--z3m-card-shadow);
+}
+
+html[data-z3-skin-play] [data-z3-recommended]::after {
+  content: var(--z3m-pick);
+  position: absolute;
+  top: -8px;
+  right: 10px;
+  color: color-mix(in srgb, var(--z3m-ok) 70%, var(--foreground));
+  background: var(--z3m-stamp-bg, var(--background));
+}
+
+/* ---- People's Commune: propaganda poster ---- */
+
+html[data-z3-skin-play="commune"] {
+  --z3m-accent: #c1121f;
+  --z3m-ok: #c1121f;
+  --z3m-bad: #a4161a;
+  --z3m-warn: #b8860b;
+  --z3m-select-bg: #ffd23f;
+  --z3m-select-fg: #1b1b1b;
+  --app-scrollbar-thumb: color-mix(in srgb, #c1121f 55%, transparent);
+  --app-scrollbar-thumb-hover: #c1121f;
+  --z3m-texture: radial-gradient(
+      color-mix(in srgb, var(--foreground) 9%, transparent) 0.9px,
+      transparent 1.2px
+    )
+    0 0 / 6px 6px;
+  --z3m-card-border: 2px solid var(--foreground);
+  --z3m-card-radius: 0;
+  --z3m-card-shadow: 3px 3px 0 #c1121f;
+  --z3m-bubble-border: 2px solid var(--foreground);
+  --z3m-bubble-radius: 0;
+  --z3m-bubble-shadow: 4px 4px 0 #c1121f;
+  --z3m-bubble-font: "Courier New", Courier, monospace;
+  --z3m-bubble-tag: "TELEGRAM TO THE CENTRAL COMMITTEE";
+  --z3m-composer-border: 2px solid var(--foreground);
+  --z3m-composer-radius: 0;
+  --z3m-composer-shadow: 5px 5px 0 #c1121f;
+  --z3m-send-bg: #c1121f;
+  --z3m-send-fg: #ffd23f;
+  --z3m-send-radius: 0;
+  --z3m-send-label: "ISSUE";
+  --z3m-toast-border: 2px solid var(--foreground);
+  --z3m-toast-bar: 6px solid #c1121f;
+  --z3m-toast-radius: 0;
+  --z3m-head-case: uppercase;
+  --z3m-head-tracking: 0.06em;
+  --z3m-stamp-font: Impact, "Haettenschweiler", "Arial Narrow Bold", sans-serif;
+  --z3m-stamp-rotate: -4deg;
+  --z3m-stamp-radius: 2px;
+  --z3m-done: "FULFILLED";
+  --z3m-failed: "SABOTAGE!";
+  --z3m-approval: "FOR THE PARTY";
+  --z3m-input: "QUESTIONED";
+  --z3m-pick: "PARTY LINE";
+}
+
+html[data-z3-skin-play="commune"] [data-message-role="assistant"] .chat-markdown :is(h1, h2, h3) {
+  border-bottom: 3px solid #c1121f;
+  font-family: Impact, "Haettenschweiler", "Arial Narrow Bold", sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* ---- People's Co-op: kraft paper, gingham and price tags ---- */
+
+html[data-z3-skin-play="coop"] {
+  --z3m-accent: #2d6a4f;
+  --z3m-ok: #2d6a4f;
+  --z3m-bad: #c1272d;
+  --z3m-warn: #b5651d;
+  --z3m-select-bg: #b7e4c7;
+  --z3m-select-fg: #1b4332;
+  --app-scrollbar-thumb: color-mix(in srgb, #2d6a4f 50%, transparent);
+  --app-scrollbar-thumb-hover: #2d6a4f;
+  --z3m-texture: repeating-linear-gradient(
+    115deg,
+    transparent 0 5px,
+    color-mix(in srgb, #b08968 9%, transparent) 5px 6px
+  );
+  --z3m-card-border: 1.5px dashed color-mix(in srgb, #2d6a4f 55%, transparent);
+  --z3m-card-radius: 12px;
+  --z3m-card-shadow: 0 2px 0 color-mix(in srgb, #b08968 35%, transparent);
+  --z3m-bubble-border: 1.5px dashed color-mix(in srgb, #2d6a4f 60%, transparent);
+  --z3m-bubble-radius: 4px;
+  --z3m-bubble-texture:
+    linear-gradient(90deg, color-mix(in srgb, #e5383b 7%, transparent) 50%, transparent 0) 0 0 /
+      14px 14px,
+    linear-gradient(color-mix(in srgb, #e5383b 7%, transparent) 50%, transparent 0) 0 0 / 14px 14px;
+  --z3m-bubble-font: Menlo, ui-monospace, monospace;
+  --z3m-bubble-tag: "ORDER SLIP · MEMBER #001";
+  --z3m-composer-border: 2px dashed color-mix(in srgb, #2d6a4f 60%, transparent);
+  --z3m-composer-radius: 18px;
+  --z3m-composer-shadow: 0 3px 0 color-mix(in srgb, #b08968 45%, transparent);
+  --z3m-send-bg: #2d6a4f;
+  --z3m-send-fg: #f4ecd8;
+  --z3m-send-radius: 999px;
+  --z3m-send-label: "ORDER";
+  --z3m-toast-border: 1.5px dashed color-mix(in srgb, #2d6a4f 60%, transparent);
+  --z3m-toast-bar: 6px solid #e5383b;
+  --z3m-toast-radius: 10px;
+  --z3m-head-tracking: 0.02em;
+  --z3m-stamp-font: "Avenir Next", "Trebuchet MS", sans-serif;
+  --z3m-stamp-radius: 999px;
+  --z3m-stamp-rotate: 3deg;
+  --z3m-done: "FRESH";
+  --z3m-failed: "SPOILED";
+  --z3m-approval: "SIGN HERE";
+  --z3m-input: "ASK THE GROWER";
+  --z3m-pick: "STAFF PICK";
+}
+
+html[data-z3-skin-play="coop"] [data-message-role="assistant"] .chat-markdown li::marker {
+  color: #e5383b;
+}
+
+/* ---- Chicago School: the financial pages ---- */
+
+html[data-z3-skin-play="chicago"] {
+  --z3m-accent: var(--foreground);
+  --z3m-ok: #2e7d32;
+  --z3m-bad: #c62828;
+  --z3m-warn: #8a6d00;
+  --z3m-select-bg: #f2c14e;
+  --z3m-select-fg: #1b1b1b;
+  --app-scrollbar-thumb: color-mix(in srgb, var(--foreground) 45%, transparent);
+  --app-scrollbar-thumb-hover: var(--foreground);
+  --z3m-texture: repeating-linear-gradient(
+    transparent 0 3px,
+    color-mix(in srgb, var(--foreground) 4%, transparent) 3px 4px
+  );
+  --z3m-card-border: 0 solid transparent;
+  --z3m-card-radius: 0;
+  --z3m-card-shadow: inset 0 3px 0 -2px var(--foreground), inset 0 -3px 0 -2px var(--foreground);
+  --z3m-bubble-border: 1px solid var(--foreground);
+  --z3m-bubble-radius: 0;
+  --z3m-bubble-shadow: inset 0 4px 0 -1px var(--foreground);
+  --z3m-bubble-font: Charter, Georgia, serif;
+  --z3m-bubble-tag: "ORDER TICKET · DAY · MKT";
+  --z3m-composer-border: 1px solid var(--foreground);
+  --z3m-composer-radius: 0;
+  --z3m-composer-shadow: inset 0 3px 0 -1px var(--foreground);
+  --z3m-send-bg: #2e7d32;
+  --z3m-send-fg: #ffffff;
+  --z3m-send-radius: 0;
+  --z3m-send-label: "BUY ▲";
+  --z3m-toast-border: 1px solid #1b1b1b;
+  --z3m-toast-bar: 6px solid #f2c14e;
+  --z3m-toast-radius: 0;
+  --z3m-head-tracking: 0.04em;
+  --z3m-head-case: uppercase;
+  --z3m-stamp-font: Menlo, ui-monospace, monospace;
+  --z3m-stamp-radius: 0;
+  --z3m-done: "FILLED ▲";
+  --z3m-failed: "MARGIN CALL ▼";
+  --z3m-approval: "PENDING SEC";
+  --z3m-input: "QUOTE?";
+  --z3m-pick: "ANALYST PICK ▲";
+}
+
+html[data-z3-skin-play="chicago"] [data-slot="toast-viewport"] > [data-position] {
+  background-color: #1b1b1b;
+  color: #f4ecd8;
+}
+
+html[data-z3-skin-play="chicago"] [data-slot="toast-title"] {
+  color: #f2c14e;
+}
+
+html[data-z3-skin-play="chicago"] [data-slot="toast-description"] {
+  color: #d9ceb4;
+}
+
+html[data-z3-skin-play="chicago"] [data-message-role="assistant"] .chat-markdown :is(h1, h2, h3) {
+  border-bottom: 3px double var(--foreground);
+  font-family: Didot, "Bodoni 72", "Bodoni MT", Georgia, serif;
+  font-style: italic;
+}
+
+html[data-z3-skin-play="chicago"] [data-message-role="assistant"] .chat-markdown blockquote {
+  border-block: 1px solid var(--foreground);
+  border-left: 0;
+  font-family: Didot, "Bodoni 72", Georgia, serif;
+  font-size: 1.15em;
+  font-style: italic;
+}
+
+/* ---- Deep Desert: sun-bleached sand and stencils ---- */
+
+html[data-z3-skin-play="desert"] {
+  --z3m-accent: #c4621a;
+  --z3m-ok: #c4621a;
+  --z3m-bad: #b5481c;
+  --z3m-warn: #a86b1f;
+  --z3m-select-bg: #ff9a3c;
+  --z3m-select-fg: #2b1a12;
+  --app-scrollbar-thumb: color-mix(in srgb, #c4823a 60%, transparent);
+  --app-scrollbar-thumb-hover: #c4621a;
+  --z3m-texture:
+    radial-gradient(color-mix(in srgb, #c4823a 22%, transparent) 0.6px, transparent 0.9px) 0 0 / 5px
+      5px,
+    radial-gradient(color-mix(in srgb, #5a3317 14%, transparent) 0.6px, transparent 0.9px) 2px 3px /
+      7px 7px;
+  --z3m-card-border: 1px solid color-mix(in srgb, #c4823a 55%, transparent);
+  --z3m-card-radius: 3px 10px 4px 12px;
+  --z3m-card-shadow: inset 0 -6px 10px -8px color-mix(in srgb, #c4621a 45%, transparent);
+  --z3m-bubble-border: 1px solid color-mix(in srgb, #c4823a 70%, transparent);
+  --z3m-bubble-radius: 4px 14px 6px 16px;
+  --z3m-bubble-texture: var(--z3m-texture);
+  --z3m-bubble-font: "American Typewriter", "Courier New", serif;
+  --z3m-bubble-tag: "FIELD LOG · DEEP SANDS";
+  --z3m-composer-border: 1.5px solid color-mix(in srgb, #c4823a 70%, transparent);
+  --z3m-composer-radius: 6px 18px 8px 20px;
+  --z3m-composer-shadow: 0 6px 18px -10px #c4621a;
+  --z3m-send-bg: #c4621a;
+  --z3m-send-fg: #fff1b8;
+  --z3m-send-radius: 4px;
+  --z3m-send-label: "THUMP";
+  --z3m-toast-border: 1px solid #c4823a;
+  --z3m-toast-bar: 6px solid #ff7a1a;
+  --z3m-toast-radius: 4px 14px 4px 14px;
+  --z3m-toast-texture: var(--z3m-texture);
+  --z3m-head-case: uppercase;
+  --z3m-head-tracking: 0.14em;
+  --z3m-stamp-font: Rockwell, "Stencil", "American Typewriter", "Courier New", serif;
+  --z3m-stamp-line: dashed;
+  --z3m-stamp-rotate: -2deg;
+  --z3m-done: "HARVESTED";
+  --z3m-failed: "TAKEN BY THE WORM";
+  --z3m-approval: "NEEDS WATER";
+  --z3m-input: "SIGNAL?";
+  --z3m-pick: "SCOUT'S PICK";
+}
+
+html[data-z3-skin-play="desert"] [data-message-role="assistant"] .chat-markdown :is(h1, h2, h3) {
+  font-family: Rockwell, "Stencil", "American Typewriter", serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* ---- Presbyterian: stained glass and illuminated letters ---- */
+
+html[data-z3-skin-play="presbyterian"] {
+  --z3m-accent: #8a5cc7;
+  --z3m-ok: #8e1b1b;
+  --z3m-bad: #8a5cc7;
+  --z3m-warn: #9a7410;
+  --z3m-select-bg: #f3d98a;
+  --z3m-select-fg: #2e1747;
+  --app-scrollbar-thumb: color-mix(in srgb, #e1b12c 55%, transparent);
+  --app-scrollbar-thumb-hover: #e1b12c;
+  --z3m-texture:
+    repeating-linear-gradient(
+      45deg,
+      transparent 0 10px,
+      color-mix(in srgb, #e1b12c 13%, transparent) 10px 11px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      transparent 0 10px,
+      color-mix(in srgb, #e1b12c 13%, transparent) 10px 11px
+    );
+  --z3m-card-border: 2px solid color-mix(in srgb, #e1b12c 70%, #2e1747);
+  --z3m-card-radius: 16px 16px 4px 4px;
+  --z3m-card-shadow: inset 0 0 0 1px color-mix(in srgb, #4b2a7b 35%, transparent);
+  --z3m-bubble-border: 2px solid color-mix(in srgb, #e1b12c 75%, #2e1747);
+  --z3m-bubble-radius: 18px 18px 4px 4px;
+  --z3m-bubble-shadow:
+    inset 6px 0 0 -2px color-mix(in srgb, #c9a96e 80%, transparent),
+    inset -6px 0 0 -2px color-mix(in srgb, #c9a96e 80%, transparent);
+  --z3m-bubble-font: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --z3m-bubble-tag: "A PETITION";
+  --z3m-composer-border: 3px double color-mix(in srgb, #e1b12c 80%, #2e1747);
+  --z3m-composer-radius: 22px 22px 6px 6px;
+  --z3m-composer-shadow: 0 8px 22px -12px #4b2a7b;
+  --z3m-send-bg: #4b2a7b;
+  --z3m-send-fg: #f3d98a;
+  --z3m-send-radius: 999px;
+  --z3m-send-label: "AMEN";
+  --z3m-toast-border: 2px solid #e1b12c;
+  --z3m-toast-bar: 6px solid #4b2a7b;
+  --z3m-toast-radius: 14px 14px 4px 4px;
+  --z3m-head-tracking: 0.08em;
+  --z3m-stamp-font: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --z3m-stamp-radius: 999px;
+  --z3m-done: "AMEN";
+  --z3m-failed: "FALLEN";
+  --z3m-approval: "AWAITING ELDERS";
+  --z3m-input: "CONFESS?";
+  --z3m-pick: "ORDAINED";
+}
+
+html[data-z3-skin-play="presbyterian"] [data-z3-status="done"]::after {
+  border-color: transparent;
+  background: radial-gradient(circle at 35% 35%, #c0392b, #7a1414);
+  color: #f3d98a;
+}
+
+html[data-z3-skin-play="presbyterian"]
+  [data-message-role="assistant"]
+  .chat-markdown
+  > p:first-of-type::first-letter {
+  float: left;
+  margin: 2px 8px 0 0;
+  padding: 4px 7px;
+  border: 2px solid #e1b12c;
+  border-radius: 4px;
+  background: #4b2a7b;
+  color: #f3d98a;
+  font-family: "Palatino Linotype", Palatino, Georgia, serif;
+  font-size: 2.4em;
+  font-weight: 700;
+  line-height: 1;
+}

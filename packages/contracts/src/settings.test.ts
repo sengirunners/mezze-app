@@ -42,7 +42,7 @@ describe("storage cleanup settings", () => {
     expect(decodeServerSettings({}).worktreeCleanup).toBeNull();
     expect(decodeServerSettings({}).storageCleanup).toEqual({
       worktreeAfterDays: null,
-      worktreeSettledAfterDays: null,
+      worktreeSettledAfterDays: 0,
       worktreeOnMerge: false,
       worktreeOnDelete: false,
       worktreeUnchanged: false,

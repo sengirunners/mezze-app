@@ -5,6 +5,7 @@ import { remoteCacheUrl } from "./infra/task-cache/src/remoteCache.ts";
 import { cachedTestInclude, cachedTestTasks } from "./scripts/lib/cached-tests.ts";
 import { cliTestFiles } from "./scripts/lib/cli-test-files.ts";
 import legacyMockSoupAllowlist from "./oxlint-plugin-t3code/legacy-mock-soup-allowlist.json" with { type: "json" };
+import zmLegacyMockSoupAllowlist from "./packages/zm-fork/lint/legacy-mock-soup-allowlist.json" with { type: "json" };
 
 const TEST_EXCLUDE = [
   "**/.repos/**",
@@ -574,7 +575,7 @@ export default defineConfig({
           "**/*.{test,spec,story}.{ts,tsx,js,jsx,mts,cts,mjs,cjs}",
           "apps/server/src/orchestration-v2/story/**/*.{ts,tsx}",
         ],
-        excludeFiles: legacyMockSoupAllowlist,
+        excludeFiles: [...legacyMockSoupAllowlist, ...zmLegacyMockSoupAllowlist],
         rules: { "t3code/no-mock-soup-in-tests": "error" },
       },
       {
@@ -855,6 +856,8 @@ export default defineConfig({
           "**/{test-fixtures,*TestFixtures}.ts",
           "apps/mobile/src/features/development/**",
           "packages/client-runtime/src/rpc/**",
+          // Z3's bricks stay English, as they stay unbranded (packages/zm-brand/src/text.ts).
+          "apps/*/src/zm/**",
         ],
         rules: { "t3code/no-untranslated-copy": "error" },
       },
@@ -889,6 +892,7 @@ export default defineConfig({
           "packages/client-runtime/src/**",
           "packages/contracts/src/**",
           "packages/shared/src/**",
+          "packages/zm-client/src/**",
         ],
         excludeFiles: ["**/*.{test,story}.{ts,tsx}"],
         rules: { "t3code/no-hermes-unsupported-apis": "error" },

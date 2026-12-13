@@ -13,15 +13,18 @@ function Probe({
   speech,
   targetRef,
   subscribeKeys,
+  isBlocked,
 }: {
   speech: ShortcutInput["speech"];
   targetRef?: RefObject<HTMLElement | null>;
   subscribeKeys?: ShortcutInput["subscribeKeys"];
+  isBlocked?: () => boolean;
 }) {
   useDictationShortcut({
     keybindings: DEFAULT_RESOLVED_KEYBINDINGS,
     speech,
     disabled: false,
+    ...(isBlocked ? { isBlocked } : {}),
     terminalOpen: false,
     modelPickerOpen: false,
     ...(targetRef ? { targetRef } : {}),
@@ -55,6 +58,14 @@ function actions(available: boolean, mode: typeof settings.mode = "hold") {
     cancel: vi.fn(),
   };
 }
+
+// zm: blocked means an issue covers the composer; the chord must not fall to the browser.
+it("swallows the shortcut without starting when blocked", async () => {
+  const speech = actions(true);
+  await using _screen = await render(<Probe speech={speech} isBlocked={() => true} />);
+  expect(press()).toBe(false);
+  expect(speech.start).not.toHaveBeenCalled();
+});
 
 it("stops on a new press when the OS omitted keyup, but ignores autorepeat", async () => {
   const speech = actions(true);

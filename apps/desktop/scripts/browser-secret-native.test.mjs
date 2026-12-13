@@ -6,8 +6,11 @@ import * as NodeURL from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 // oxlint-disable-next-line t3code/no-global-process-runtime -- Native compilation only runs on the actual Linux host.
 const hostPlatform = process.platform;
+// Z3 ships no Linux build, and its CI runners have no libsecret development files.
+const hasLibsecret =
+  NodeChildProcess.spawnSync("pkg-config", ["--exists", "libsecret-1"]).status === 0;
 
-describe.skipIf(hostPlatform !== "linux")("bundled libsecret helper", () => {
+describe.skipIf(hostPlatform !== "linux" || !hasLibsecret)("bundled libsecret helper", () => {
   let directory;
   let executable;
   beforeAll(() => {

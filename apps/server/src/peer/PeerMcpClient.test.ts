@@ -14,7 +14,7 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import { Tool, Toolkit } from "effect/ai";
 import * as TestClock from "effect/testing/TestClock";
-import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
+import { FetchHttpClient, HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
 
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
@@ -76,6 +76,7 @@ const probeThrough = Effect.fn(function* (
                 },
                 url: "https://peer.example",
                 token: "fixture",
+                validateRoute: Effect.void,
                 capabilities: box.capabilities,
               }),
             recordOutcome: () => Effect.void,
@@ -221,11 +222,13 @@ it.effect("renews a missing peer session once and reuses its replacement", () =>
     const sessionHeaders: Array<string | undefined> = [];
     const statuses = [200, 202, 404, 200, 202, 200, 200, 200];
     const outcomes: Array<string | null> = [];
+    const redirects = new Set<string | undefined>();
     const expiries: Array<string> = [];
-    const http = HttpClient.make((request) =>
+    const http = HttpClient.make((request, _url, _signal, fiber) =>
       Effect.sync(() => {
         const index = sessionHeaders.length;
         sessionHeaders.push(request.headers["mcp-session-id"]);
+        redirects.add(Context.getOrUndefined(fiber.context, FetchHttpClient.RequestInit)?.redirect);
         const status = statuses[index];
         if (status === undefined) throw new Error("Unexpected retry");
         return HttpClientResponse.fromWeb(
@@ -278,6 +281,7 @@ it.effect("renews a missing peer session once and reuses its replacement", () =>
                   },
                   url: "https://peer.example",
                   token: "fixture",
+                  validateRoute: Effect.void,
                   capabilities: box.capabilities,
                 }),
               recordOutcome: (_, outcome) => Effect.sync(() => outcomes.push(outcome.error)),
@@ -323,6 +327,7 @@ it.effect("renews a missing peer session once and reuses its replacement", () =>
       "renewed",
       "renewed",
     ]);
+    expect([...redirects]).toEqual(["manual"]);
   }),
 );
 
@@ -366,6 +371,29 @@ it.effect("bounds the session handshake, not a tool call that waits longer", () 
     yield* Deferred.succeed(answer, undefined);
     expect(yield* Fiber.join(waiting)).toEqual({ modes: "approval-required/plan" });
   }),
+);
+
+it.effect("refuses a session whose initialized notification the peer did not accept", () =>
+  Effect.gen(function* () {
+    let requests = 0;
+    const http = HttpClient.make((request) =>
+      Effect.sync(() => {
+        const index = requests++;
+        return HttpClientResponse.fromWeb(
+          request,
+          new Response(index === 2 ? probeResult : "", {
+            status: index === 1 ? 302 : 200,
+            headers: { "mcp-session-id": "session" },
+          }),
+        );
+      }),
+    );
+    expect(yield* (yield* probeThrough(http)).pipe(Effect.flip)).toMatchObject({
+      code: "orchestration_error",
+      message: "The linked environment refused to start an MCP session (HTTP 302).",
+    });
+    expect(requests).toBe(2);
+  }).pipe(Effect.scoped),
 );
 
 /** Answers each request in order with a status, or drops the connection for "drop". */

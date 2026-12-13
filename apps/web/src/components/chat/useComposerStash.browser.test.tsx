@@ -60,6 +60,7 @@ function queuedEditInput(
     isComposerDraftTargetOpen: () => true,
     composerEditorRef: { current: null },
     isRevertingCheckpoint: () => false,
+    isComposerCovered: () => false,
     pendingThreadImportsRef: { current: new Map() },
     setComposerCursor: vi.fn(),
     setComposerTrigger: vi.fn(),
@@ -75,6 +76,29 @@ function pressStashShortcut() {
     new KeyboardEvent("keydown", { key: "s", ...mod, bubbles: true, cancelable: true }),
   );
 }
+
+// zm: an issue covering the chat hides the composer; Mod+S stashes nothing from it.
+it("keeps the draft when stashing while an issue covers the composer", async () => {
+  const target = DraftId.make("stash-covered");
+  using _draft = {
+    [Symbol.dispose]: () => useComposerDraftStore.getState().clearComposerContent(target),
+  };
+  using _stash = {
+    [Symbol.dispose]: () => {
+      writePromptStashStorageForTest("");
+      removeLocalStorageItem(PROMPT_STASH_STORAGE_KEY);
+    },
+  };
+  const promptRef = { current: "Describe this screenshot" };
+  await using _screen = await render(
+    <Harness input={{ ...queuedEditInput(target, promptRef), isComposerCovered: () => true }} />,
+  );
+
+  await act(pressStashShortcut);
+
+  expect(usePromptStashStore.getState().entries).toEqual([]);
+  expect(promptRef.current).toBe("Describe this screenshot");
+});
 
 it("moves an edited queued message to the stash and ends the edit", async () => {
   const target = DraftId.make("stash-queued-edit");

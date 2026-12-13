@@ -222,6 +222,7 @@ import * as ServerConfig from "../../config.ts";
 import { NativeTelemetryClient } from "../../resourceTelemetry/NativeTelemetryClient.ts";
 import * as PortScanner from "../../preview/PortScanner.ts";
 import * as ProcessRunner from "../../processRunner.ts";
+import * as ZmRunEnvironment from "../../zm/automations/runEnvironment.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import { spawnAndCollect } from "@t3tools/provider-core/server/snapshotProbe";
@@ -288,6 +289,15 @@ import {
   makeSubagentConversationArtifacts,
   subagentThreadTitle,
 } from "@t3tools/provider-core/server/subagentProjection";
+import {
+  zmQueryWithoutBackgroundTasks,
+  zmTurnWantsNoBackgroundTasks,
+} from "../../zm/automations/scheduledRunBackground.ts";
+import {
+  zmClaudeCompactionOptions,
+  zmCompactionWindowFor,
+  zmWithCompactionWindow,
+} from "../../zm/compactionBudget/claudeCompaction.ts";
 
 export const CLAUDE_PROVIDER = ProviderDriverKind.make("claudeAgent");
 /** The query exited before the turn attached, so the prompt was never offered. */
@@ -948,6 +958,7 @@ export interface ClaudeAgentSdkQueryOpenInput {
   readonly options: ClaudeAgentSdkQueryOptions;
   readonly threadId: ThreadId;
   readonly providerSessionId: OrchestrationV2ProviderSession["id"];
+  readonly scheduledTaskId?: ProviderAdapter.ProviderAdapterV2TurnMessage["scheduledTaskId"];
   /** Reports the step the CLI is on before the turn can start, such as `mcp`; `undefined` ends it. */
   readonly onStartupPhase?: (phase: string | undefined) => Effect.Effect<void>;
 }
@@ -2001,6 +2012,7 @@ export const layerQueryRunner: Layer.Layer<
               }
             : {}),
           [PortScanner.AGENT_THREAD_ENV]: input.threadId,
+          ...ZmRunEnvironment.scheduledRunEnvironment(input.scheduledTaskId),
           // Claude keys task lists by session, so /clear would start an empty one.
           CLAUDE_CODE_TASK_LIST_ID: claudeTaskListId(
             sdkOptions.env ?? hostEnvironment,
@@ -6231,6 +6243,9 @@ interface ClaudeLiveQueryContext {
   readonly launchArgSettings: ClaudeSdkSettings | undefined;
   readonly query: ClaudeAgentSdkQuerySession;
   readonly queryPolicyKey: string;
+  readonly zmNoBackgroundTasks?: boolean;
+  /** Z3's budget, when this process got it: it keeps that window until it closes. */
+  readonly zmCompactionWindow?: string;
   readonly queryPolicyKeyWithoutWorkspace: string;
   selection: CompiledClaudeModelSelection;
   // A model change made during a turn; applied when the turn settles, before a wake can start.
@@ -6745,6 +6760,8 @@ export interface ClaudeAdapterV2Options {
     ) => Effect.Effect<void>;
   };
   readonly installationGate?: ProviderInstallationGate.ProviderInstallationGate["Service"];
+  /** Z3's compaction budget, when this instance uses it (ZM-SEAMS.md). */
+  readonly zmCompactionBudget?: string;
 }
 
 export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
@@ -6934,6 +6951,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
     cwd: string | null,
     modelSelection: ModelSelection,
     launchArgSettings: ClaudeSdkSettings | undefined,
+    zmCompactionBudget?: string,
   ) {
     const launchEnvString = (name: string) => {
       const value = launchArgSettings?.env?.[name];
@@ -6994,7 +7012,8 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
       const value = windowFrom(entry);
       if (value !== undefined) return value;
     }
-    return "";
+    // Z3 (ZM-SEAMS.md): with no window of the person's own, a new process gets the budget.
+    return envValue === undefined ? (zmCompactionBudget ?? "") : "";
   });
 
   const userInvocableSkills = (cwd: string | null) =>
@@ -15221,15 +15240,22 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               ? {}
               : { allowedTools: queryPolicy.allowedTools }),
           });
-          const openedQueryPolicyKey = claudeEffectiveQueryPolicyKey(
-            queryPolicy,
-            mcpOverrides,
-            turnInput.runtimePolicy.workspace,
-          );
-          const queryPolicyKeyWithoutWorkspace = claudeEffectiveQueryPolicyKey(
-            queryPolicy,
-            mcpOverrides,
-          );
+          // Z3 (ZM-SEAMS.md): a process that already runs background work keeps it for the run.
+          const zmLive = yield* Ref.get(queryContext);
+          const zmNoBackgroundTasks =
+            zmTurnWantsNoBackgroundTasks(turnInput.message, zmLive?.zmNoBackgroundTasks) &&
+            (zmLive === null ||
+              zmLive.zmNoBackgroundTasks === true ||
+              !(yield* liveProcessRunsBackgroundWork(zmLive)));
+          const zmQueryKeySuffix = zmNoBackgroundTasks ? ":zm-no-background-tasks" : "";
+          const openedQueryPolicyKey =
+            claudeEffectiveQueryPolicyKey(
+              queryPolicy,
+              mcpOverrides,
+              turnInput.runtimePolicy.workspace,
+            ) + zmQueryKeySuffix;
+          const queryPolicyKeyWithoutWorkspace =
+            claudeEffectiveQueryPolicyKey(queryPolicy, mcpOverrides) + zmQueryKeySuffix;
           const resumeSessionAt = yield* getNativeConversationHeadId(turnInput.providerThread);
           const existing = yield* Ref.get(queryContext);
           // Continuations keep the live process regardless of selection; one the process can
@@ -15451,6 +15477,16 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             turnInput.nativeThreadHasTurns ?? turnInput.providerTurnOrdinal > 1;
           const shouldResume =
             resumeSessionAt !== undefined || openedWithResume || hasPersistedProviderTurn;
+          const zmCompactionWindow = zmCompactionWindowFor(
+            adapterOptions.environment,
+            adapterOptions.zmCompactionBudget,
+            yield* resolveAutoCompactWindow(
+              turnInput.runtimePolicy.cwd,
+              turnInput.modelSelection,
+              launchArgSettings,
+              adapterOptions.zmCompactionBudget,
+            ),
+          );
           const sdkSettings = withThreadSkillSettings(
             launchArgSettings === undefined
               ? undefined
@@ -15475,13 +15511,16 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             promptSuggestions:
               !isDelegatedAppThread(turnInput.appThread) && (yield* promptSuggestionsEnabled),
             ...(sdkSettings === undefined ? {} : { sdkSettings }),
-            environment: claudeQueryEnvironment(
-              adapterOptions.environment,
-              turnInput.appThread,
-              turnInput.appThread.lineage.relationshipToParent === "subagent"
-                ? yield* resolveSubagentPromptCacheTtl(turnInput.runtimePolicy.cwd)
-                : undefined,
-              shouldResume,
+            environment: zmWithCompactionWindow(
+              claudeQueryEnvironment(
+                adapterOptions.environment,
+                turnInput.appThread,
+                turnInput.appThread.lineage.relationshipToParent === "subagent"
+                  ? yield* resolveSubagentPromptCacheTtl(turnInput.runtimePolicy.cwd)
+                  : undefined,
+                shouldResume,
+              ),
+              zmCompactionWindow,
             ),
             tools: queryPolicy.tools ?? CLAUDE_CODE_PRESET_TOOLS,
             ...(mcpOverrides.allowedTools === undefined
@@ -15531,7 +15570,8 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                 .open({
                   threadId: turnInput.threadId,
                   providerSessionId: input.providerSessionId,
-                  options: queryOptions,
+                  options: zmQueryWithoutBackgroundTasks(zmNoBackgroundTasks, queryOptions),
+                  scheduledTaskId: turnInput.message.scheduledTaskId,
                   ...(turnInput.resume ? { resume: true } : {}),
                   onStartupPhase: (phase) => reportStartupPhase(phase ?? openPhase),
                 })
@@ -15578,6 +15618,8 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             query: querySession,
             queryPolicyKey: openedQueryPolicyKey,
             queryPolicyKeyWithoutWorkspace,
+            zmNoBackgroundTasks,
+            ...(zmCompactionWindow === undefined ? {} : { zmCompactionWindow }),
             selection: compiledSelection,
             pendingSelection: undefined,
             program,
@@ -15947,11 +15989,13 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               querySession.nativeThreadId,
               turnInput.appThread.title,
             );
-            const autoCompactWindow = yield* resolveAutoCompactWindow(
-              querySession.settingsCwd,
-              turnInput.modelSelection,
-              querySession.launchArgSettings,
-            );
+            const autoCompactWindow =
+              querySession.zmCompactionWindow ??
+              (yield* resolveAutoCompactWindow(
+                querySession.settingsCwd,
+                turnInput.modelSelection,
+                querySession.launchArgSettings,
+              ));
             const context: ActiveClaudeTurnContext = {
               input:
                 querySession.nativeThreadId === nativeThreadId
@@ -17946,7 +17990,7 @@ export const createClaudeAdapterV2 = Effect.fn("ClaudeAdapterV2Driver.create")(
     );
     return yield* makeClaudeAdapterV2({
       instanceId,
-      settings: { ...config, enabled, binaryPath },
+      ...zmClaudeCompactionOptions({ ...config, enabled, binaryPath }),
       environment: claudeEnvironment,
       attachmentsDir: serverConfig.attachmentsDir,
       fileSystem,

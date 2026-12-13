@@ -1,3 +1,5 @@
+import { zmNotificationDeepLink } from "../../zm/zmNotificationLink";
+
 function dataFromNotificationResponse(response: unknown): Record<string, unknown> | null {
   if (typeof response !== "object" || response === null) {
     return null;
@@ -96,6 +98,8 @@ export function extractAgentNotificationDeepLink(response: unknown): string | nu
   if (typeof environmentId === "string" && typeof threadId === "string") {
     return encodeThreadDeepLink({ environmentId, threadId });
   }
+  const zmDeepLink = zmNotificationDeepLink(data);
+  if (zmDeepLink) return zmDeepLink;
   return null;
 }
 

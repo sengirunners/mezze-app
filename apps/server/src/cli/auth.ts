@@ -13,6 +13,7 @@ import * as Schema from "effect/Schema";
 import { Argument, Command, Flag, GlobalFlag } from "effect/cli";
 
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
+import { hasCloudPublicConfig } from "../cloud/publicConfig.ts";
 
 import {
   formatConnectDeviceList,
@@ -380,7 +381,13 @@ const sessionCommand = Command.make("session").pipe(
   Command.withSubcommands([sessionIssueCommand, sessionListCommand, sessionRevokeCommand]),
 );
 
-export const authCommand = Command.make("auth").pipe(
-  Command.withDescription("Manage the local auth control plane for headless deployments."),
-  Command.withSubcommands([pairingCommand, sessionCommand, connectDeviceCommand]),
-);
+export const makeAuthCommand = ({ cloudEnabled = hasCloudPublicConfig } = {}) =>
+  Command.make("auth").pipe(
+    Command.withDescription("Manage the local auth control plane for headless deployments."),
+    // Connect devices exist only where T3's hosted relay does; without it the command is not listed.
+    Command.withSubcommands(
+      cloudEnabled
+        ? [pairingCommand, sessionCommand, connectDeviceCommand]
+        : [pairingCommand, sessionCommand],
+    ),
+  );

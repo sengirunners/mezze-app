@@ -5,6 +5,7 @@ import { isLocalLoopbackHost, normalizeHostname } from "@t3tools/shared/hostClas
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import type * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
@@ -31,6 +32,29 @@ const TAILSCALE_PROBE_TIMEOUT = Duration.millis(2_500);
 
 const tailscaleCommandForPlatform = (platform: NodeJS.Platform): "tailscale" | "tailscale.exe" =>
   platform === "win32" ? "tailscale.exe" : "tailscale";
+
+/** The Mac App Store and standalone apps put their CLI on PATH only when the user installs it. */
+const MACOS_APP_CLI = "/Applications/Tailscale.app/Contents/MacOS/Tailscale";
+
+const spawnTailscale = (
+  spawner: ChildProcessSpawner.ChildProcessSpawner["Service"],
+  platform: NodeJS.Platform,
+  args: readonly string[],
+) => {
+  const spawn = (executable: string) =>
+    spawner.spawn(
+      ChildProcess.make(executable, [...args], { forceKillAfter: TAILSCALE_KILL_GRACE }),
+    );
+  const isNotFound = (error: PlatformError.PlatformError) => error.reason._tag === "NotFound";
+  const onPath = spawn(tailscaleCommandForPlatform(platform));
+  return platform === "darwin"
+    ? onPath.pipe(
+        Effect.catchIf(isNotFound, (missing) =>
+          spawn(MACOS_APP_CLI).pipe(Effect.catchIf(isNotFound, () => Effect.fail(missing))),
+        ),
+      )
+    : onPath;
+};
 
 const TailscaleCommandContext = {
   executable: Schema.Literals(["tailscale", "tailscale.exe"]),
@@ -152,6 +176,15 @@ const TailscaleStatusSelf = Schema.Struct({
 const TailscaleStatusJson = Schema.Struct({
   BackendState: Schema.optional(Schema.Unknown),
   Self: Schema.optional(TailscaleStatusSelf),
+  Peer: Schema.optional(
+    Schema.Record(
+      Schema.String,
+      Schema.Struct({
+        DNSName: Schema.optional(Schema.Unknown),
+        TailscaleIPs: Schema.optional(Schema.Array(Schema.String)),
+      }),
+    ),
+  ),
 });
 
 export type TailscaleStatusJson = typeof TailscaleStatusJson.Type;
@@ -162,8 +195,15 @@ export interface TailscaleStatus {
    * does not mean the tailnet is reachable. `null` when the CLI omits BackendState.
    */
   readonly running: boolean | null;
+  readonly peerIpv4Addresses: readonly string[];
+  /** Each peer's MagicDNS name (lowercase, no trailing dot) and every Tailscale address it holds. */
+  readonly peers: ReadonlyArray<{
+    readonly dnsName: string | null;
+    readonly addresses: readonly string[];
+  }>;
   readonly magicDnsName: string | null;
   readonly tailnetIpv4Addresses: readonly string[];
+  readonly tailnetIpv6Addresses: readonly string[];
   /**
    * `tailscale serve --https` needs the `https` capability, which the control
    * plane grants once the tailnet enables HTTPS certificates. `null` when the
@@ -221,10 +261,13 @@ export const parseTailscaleStatus = (
     Effect.map((parsed) => {
       const rawIps = parsed.Self?.TailscaleIPs;
       const tailnetIpv4Addresses: Array<string> = [];
+      const tailnetIpv6Addresses: Array<string> = [];
       if (Array.isArray(rawIps)) {
         for (const address of rawIps) {
           if (typeof address === "string" && isTailscaleIpv4Address(address)) {
             tailnetIpv4Addresses.push(address);
+          } else if (typeof address === "string" && address.includes(":")) {
+            tailnetIpv6Addresses.push(address.toLowerCase());
           }
         }
       }
@@ -232,8 +275,19 @@ export const parseTailscaleStatus = (
       const capMap = parsed.Self?.CapMap;
       return {
         running: parsed.BackendState === undefined ? null : parsed.BackendState === "Running",
+        peerIpv4Addresses: Object.values(parsed.Peer ?? {})
+          .flatMap((peer) => peer.TailscaleIPs ?? [])
+          .filter(isTailscaleIpv4Address),
+        peers: Object.values(parsed.Peer ?? {}).map((peer) => ({
+          dnsName:
+            typeof peer.DNSName === "string" && peer.DNSName.trim().length > 0
+              ? peer.DNSName.trim().toLowerCase().replace(/\.$/u, "")
+              : null,
+          addresses: (peer.TailscaleIPs ?? []).map((address) => address.toLowerCase()),
+        })),
         magicDnsName: normalizeMagicDnsName(parsed),
         tailnetIpv4Addresses,
+        tailnetIpv6Addresses,
         httpsServeEnabled:
           typeof capMap === "object" && capMap !== null && !Array.isArray(capMap)
             ? Object.hasOwn(capMap, "https")
@@ -255,11 +309,8 @@ const readTailscaleOutput = Effect.fn("tailscale.readTailscaleOutput")(function*
     subcommand,
     argumentCount: args.length,
   };
-  const command = ChildProcess.make(executable, [...args], {
-    forceKillAfter: TAILSCALE_KILL_GRACE,
-  });
   return yield* Effect.gen(function* () {
-    const child = yield* spawner.spawn(command).pipe(
+    const child = yield* spawnTailscale(spawner, hostPlatform, args).pipe(
       Effect.mapError((cause) => new TailscaleCommandSpawnError({ ...commandContext, cause })),
       // Spawning can also fail as a defect rather than a typed error - a
       // non-directory entry on PATH makes node throw ENOTDIR synchronously.
@@ -411,14 +462,12 @@ const runTailscaleCommand = Effect.fn("tailscale.runTailscaleCommand")(function*
   };
   const timeout = Duration.fromInputUnsafe(timeoutInput);
   return yield* Effect.gen(function* () {
-    const child = yield* spawner
-      .spawn(ChildProcess.make(executable, args, { forceKillAfter: TAILSCALE_KILL_GRACE }))
-      .pipe(
-        Effect.mapError((cause) => new TailscaleCommandSpawnError({ ...commandContext, cause })),
-        Effect.catchDefect((cause) =>
-          Effect.fail(new TailscaleCommandSpawnError({ ...commandContext, cause })),
-        ),
-      );
+    const child = yield* spawnTailscale(spawner, hostPlatform, args).pipe(
+      Effect.mapError((cause) => new TailscaleCommandSpawnError({ ...commandContext, cause })),
+      Effect.catchDefect((cause) =>
+        Effect.fail(new TailscaleCommandSpawnError({ ...commandContext, cause })),
+      ),
+    );
     // An unread stdout pipe fills on a long success summary and blocks the child before it exits.
     const [, stderr, exitCode] = yield* Effect.all(
       [

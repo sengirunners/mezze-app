@@ -68,6 +68,12 @@ import {
   formatDesktopSshConnectionError,
 } from "./ConnectionsSettings.logic";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import {
+  ZM_ENVIRONMENT_SOURCE,
+  type ZmEnvironmentSourceMode,
+  ZmEnvironmentSourcePanel,
+  useZmEnvironmentSourceCard,
+} from "../../zm/environments/ZmEnvironmentSource";
 
 const SSH_PROTOCOL_NAME = "SSH";
 const EMPTY_DISCOVERED_SSH_HOSTS: ReadonlyArray<DesktopDiscoveredSshHost> = [];
@@ -122,7 +128,10 @@ export function AddEnvironmentDialog({
     }
     return keys;
   })();
-  const [savedBackendMode, setSavedBackendMode] = useState<"remote" | "ssh">("remote");
+  const [savedBackendMode, setSavedBackendMode] = useState<
+    "remote" | "ssh" | ZmEnvironmentSourceMode
+  >("remote");
+  const zmSourceCard = useZmEnvironmentSourceCard();
   const [savedBackendHost, setSavedBackendHost] = useState(prefill?.host ?? "");
   const [savedBackendPairingCode, setSavedBackendPairingCode] = useState("");
   const [savedBackendSshHost, setSavedBackendSshHost] = useState("");
@@ -380,7 +389,7 @@ export function AddEnvironmentDialog({
     setSavedBackendHost(value);
   };
   const renderConnectionModeCard = (input: {
-    readonly mode: "remote" | "ssh";
+    readonly mode: "remote" | "ssh" | ZmEnvironmentSourceMode;
     readonly title: string;
     readonly description: string;
     readonly icon?: ReactNode;
@@ -713,9 +722,18 @@ export function AddEnvironmentDialog({
                     icon: <TerminalIcon aria-hidden className="size-4" />,
                   })
                 : null}
+              {zmSourceCard !== null && routeTarget === null
+                ? renderConnectionModeCard(zmSourceCard)
+                : null}
             </div>
             <AnimatedHeight>
-              {savedBackendMode === "ssh" ? renderSshFields() : renderRemoteModeBody()}
+              {savedBackendMode === ZM_ENVIRONMENT_SOURCE ? (
+                <ZmEnvironmentSourcePanel onConnected={() => handleOpenChange(false)} />
+              ) : savedBackendMode === "ssh" ? (
+                renderSshFields()
+              ) : (
+                renderRemoteModeBody()
+              )}
             </AnimatedHeight>
           </div>
         </DialogPanel>

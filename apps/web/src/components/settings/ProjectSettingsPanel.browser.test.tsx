@@ -419,6 +419,11 @@ describe("project settings permissions", () => {
 
   it("moves a draft on the removed checkout to a remaining checkout of the group", async () => {
     setup();
+    // Drafts persist to localStorage, which the next test file in this browser reads.
+    const initialDrafts = useComposerDraftStore.getState();
+    using _drafts = {
+      [Symbol.dispose]: () => useComposerDraftStore.setState(initialDrafts, true),
+    };
     const draftId = DraftId.make("draft-handed-off");
     const [primaryProject, remoteProject] = state.projects;
     const drafts = useComposerDraftStore.getState();

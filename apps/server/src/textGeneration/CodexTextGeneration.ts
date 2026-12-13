@@ -77,11 +77,17 @@ const CODEX_THREAD_SOURCE = {
   generateBranchName: "branch_name",
   generateReviewGuide: "review_guide",
   generateTranscriptionPostProcessing: "transcription_post_processing",
-} as const satisfies Record<TextGenerationOperations.Operation, string>;
+  closingQuestionCheck: "closing_question_check",
+  closingCardDraft: "closing_card_draft",
+  closingOwnerJudge: "closing_owner_judge",
+} as const satisfies Record<
+  TextGenerationOperations.Operation | TextGenerationOperations.ClosingOperation,
+  string
+>;
 // Without it `codex exec` tags these threads "user", like a user's own chat. Codex 0.150 added it.
 const codexThreadSourceArgs = (
   snapshot: CodexTextGenerationSnapshot,
-  operation: TextGenerationOperations.Operation,
+  operation: TextGenerationOperations.Operation | TextGenerationOperations.ClosingOperation,
 ) => {
   const version =
     snapshot.installedVersion !== undefined ? snapshot.installedVersion : snapshot.version;
@@ -160,7 +166,7 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
       );
 
   const encodeJsonForOperation = (
-    operation: TextGenerationOperations.Operation,
+    operation: string,
     value: unknown,
   ): Effect.Effect<string, TextGenerationError> =>
     encodeJsonString(value).pipe(
@@ -206,7 +212,7 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
   // No override turns every MCP server off, so a run whose servers cannot be listed would leave
   // them able to act on the prompt; it fails instead.
   const listEnabledMcpServers = Effect.fn("listEnabledMcpServers")(function* (input: {
-    readonly operation: TextGenerationOperations.Operation;
+    readonly operation: string;
     readonly binary: string;
     readonly cwd: string;
     readonly env: NodeJS.ProcessEnv;
@@ -268,11 +274,10 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
     modelSelection,
     attachments,
     investigate,
-  }: TextGenerationOperations.Request<S>): Effect.fn.Return<
-    S["Type"],
-    TextGenerationError,
-    S["DecodingServices"]
-  > {
+  }: TextGenerationOperations.Request<
+    S,
+    TextGenerationOperations.Operation | TextGenerationOperations.ClosingOperation
+  >): Effect.fn.Return<S["Type"], TextGenerationError, S["DecodingServices"]> {
     const imagePaths = yield* materializeImageAttachments(attachments);
     const schemaJson = yield* encodeJsonForOperation(
       operation,
@@ -296,6 +301,10 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
       const snapshot = yield* getSnapshot;
       const models = snapshot.models;
       const requestedModel = modelSelection.model;
+      const closingQuestion =
+        operation === "closingQuestionCheck" ||
+        operation === "closingCardDraft" ||
+        operation === "closingOwnerJudge";
       const listed = models.filter((candidate) => !candidate.isCustom);
       // An unlisted slug is one this account can't run, e.g. gpt-6-luna on a ChatGPT login.
       const requestedFamily = codexModelFamily(requestedModel);
@@ -306,12 +315,13 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
           (entry) => entry.slug === requestedModel,
         )?.slug ??
         listed.find((candidate) => codexModelFamily(candidate.slug) === requestedFamily)?.slug;
-      const model =
-        matchedModel ??
-        listed.find((candidate) => candidate.isDefault)?.slug ??
-        listed.find((candidate) => !candidate.isLegacy)?.slug ??
-        listed[0]?.slug ??
-        requestedModel;
+      const model = closingQuestion
+        ? requestedModel
+        : (matchedModel ??
+          listed.find((candidate) => candidate.isDefault)?.slug ??
+          listed.find((candidate) => !candidate.isLegacy)?.slug ??
+          listed[0]?.slug ??
+          requestedModel);
       // The selection's options were chosen for the requested model and may not fit a fallback.
       const fellBack = matchedModel === undefined && model !== requestedModel;
       const launchArgs = resolveCodexLaunchArgs(effectiveConfig.launchArgs, effectiveEnvironment);
@@ -366,6 +376,9 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
           ...execLaunchArgs,
           // A user's MCP server could act on the text-generation prompt.
           ...CODEX_NO_PLUGIN_ARGS,
+          ...(closingQuestion
+            ? ["--config", "features.shell_tool=false", "--config", 'web_search="disabled"']
+            : []),
           ...(mcpServersOff && launchArgsSetMcpTable ? ["--config", mcpServersOff] : []),
           // After launch args, so a launch arg's enabled=true cannot turn a server back on.
           ...codexMcpServerOffFlags(enabledMcpServers),
@@ -484,7 +497,10 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
     }).pipe(Effect.ensuring(cleanup));
   });
 
-  return TextGenerationOperations.fromRunner("CodexTextGeneration", runCodexJson, {
-    enforcesOutputSchema: true,
-  });
+  return {
+    ...TextGenerationOperations.fromRunner("CodexTextGeneration", runCodexJson, {
+      enforcesOutputSchema: true,
+    }),
+    runStructured: runCodexJson,
+  };
 });

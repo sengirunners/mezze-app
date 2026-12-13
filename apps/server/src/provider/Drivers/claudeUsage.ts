@@ -11,6 +11,11 @@ import {
   type UsageRecord,
 } from "@t3tools/provider-core/server/usage";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import {
+  initialZmClaudeScanState,
+  zmClaudeAgentFields,
+  ZmClaudeScanState,
+} from "../../zm/usage/claudeAgent.ts";
 
 // Claude Code uses this model for local placeholders that never reached the API.
 export const CLAUDE_SYNTHETIC_MODEL = "<synthetic>";
@@ -20,14 +25,14 @@ export const CLAUDE_SYNTHETIC_MODEL = "<synthetic>";
  * Subagent blocks can progress from stream-start to final usage, so callers
  * must count each key once using the maximum of each token channel.
  */
-export function parseClaudeLine(line: string): readonly UsageRecord[] {
+export function parseClaudeLine(line: string, zmState?: ZmClaudeScanState): readonly UsageRecord[] {
   let parsed: unknown;
   try {
     parsed = JSON.parse(line);
   } catch {
     return [];
   }
-  return parseClaudeRecord(parsed);
+  return parseClaudeRecord(parsed, zmState);
 }
 
 function cacheCreation1h(usage: Record<string, unknown>): { cacheCreation1hTokens?: number } {
@@ -37,7 +42,7 @@ function cacheCreation1h(usage: Record<string, unknown>): { cacheCreation1hToken
   return tokens > 0 ? { cacheCreation1hTokens: tokens } : {};
 }
 
-function parseClaudeRecord(parsed: unknown): readonly UsageRecord[] {
+function parseClaudeRecord(parsed: unknown, zmState?: ZmClaudeScanState): readonly UsageRecord[] {
   if (typeof parsed !== "object" || parsed === null) return [];
 
   const record = parsed as Record<string, unknown>;
@@ -63,6 +68,7 @@ function parseClaudeRecord(parsed: unknown): readonly UsageRecord[] {
     messageId === null && requestId === null ? null : `${messageId ?? ""}:${requestId ?? ""}`;
 
   const cost = record["costUSD"];
+  const zmAgent = zmClaudeAgentFields(record, { timestampMs, dedupeKey }, zmState);
 
   const executor: UsageRecord = {
     provider: "claude",
@@ -80,6 +86,7 @@ function parseClaudeRecord(parsed: unknown): readonly UsageRecord[] {
     ...cacheCreation1h(usageRecord),
     reportedCostUsd: typeof cost === "number" && Number.isFinite(cost) ? cost : null,
     speed: usageRecord["speed"] === "fast" ? "fast" : "standard",
+    ...zmAgent,
     dedupeKey,
   };
 
@@ -112,24 +119,28 @@ function parseClaudeRecord(parsed: unknown): readonly UsageRecord[] {
       ...cacheCreation1h(advisor),
       reportedCostUsd: null,
       speed: executor.speed,
+      ...zmClaudeAgentFields(record, { timestampMs, dedupeKey, advisorModel }, zmState),
       dedupeKey: dedupeKey === null ? null : `${dedupeKey}:advisor:${index}`,
     });
   }
   return records;
 }
 
-export const claudeUsageFormat: TranscriptUsageFormat<void> = {
+export const claudeUsageFormat: TranscriptUsageFormat<ZmClaudeScanState> = {
   selectFields: {
     type: true,
     timestamp: true,
     requestId: true,
     sessionId: true,
     costUSD: true,
+    isSidechain: true,
+    agentId: true,
     message: { id: true, model: true, usage: true },
   },
   usageMarkers: ['"usage"'],
-  parseLine: (line) => parseClaudeLine(line),
-  parseProjected: (projected) => parseClaudeRecord(projected),
+  parseLine: (line, zmState) => parseClaudeLine(line, zmState),
+  parseProjected: (projected, zmState) => parseClaudeRecord(projected, zmState),
+  state: { initial: initialZmClaudeScanState, schema: ZmClaudeScanState },
 };
 
 export const claudeUsageReader: ProviderUsageReader<ClaudeSettings, Path.Path> = {

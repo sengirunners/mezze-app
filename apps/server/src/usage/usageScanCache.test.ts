@@ -73,6 +73,8 @@ describe("scan cache round trip", () => {
             speed: "fast",
             cacheCreation1hTokens: 8,
           }),
+          record({ dedupeKey: "msg_3:", agentRole: "subagent", cacheWriteCause: "idle1h" }),
+          record({ dedupeKey: "msg_4:", agentRole: "main", cacheWriteCause: "start" }),
         ],
       ],
       [
@@ -240,15 +242,12 @@ describe("scan cache round trip", () => {
       };
 
       const restored = decodeScanCache(JSON.parse(JSON.stringify(legacy)), TEST_FORMAT_MAP);
-      expect(restored.get("/gone.jsonl")).toEqual(
-        version >= 13
-          ? original.get("/gone.jsonl")
-          : {
-              ...original.get("/gone.jsonl"),
-              size: -1,
-              position: { resumeOffset: 0, guardLength: 0, guardHash: 0, state: null },
-            },
-      );
+      // Claude entries before v18 lack the subagent marker, so live files re-parse.
+      expect(restored.get("/gone.jsonl")).toEqual({
+        ...original.get("/gone.jsonl"),
+        size: -1,
+        position: { resumeOffset: 0, guardLength: 0, guardHash: 0, state: null },
+      });
       expect(restored.get("/gone-codex.jsonl")).toEqual({
         ...original.get("/gone-codex.jsonl"),
         size: -1,
@@ -270,6 +269,31 @@ describe("scan cache round trip", () => {
       );
     },
   );
+
+  it("re-parses live v17 Claude entries and keeps deleted ones with an unknown agent", () => {
+    const original = cacheWith([["/claude.jsonl", 100, [record()]]]);
+    const v17 = { ...parse(makeScanCacheWriter()(original, {})), version: 17 };
+
+    const restored = decodeScanCache(JSON.parse(JSON.stringify(v17)), TEST_FORMAT_MAP);
+    const entry = restored.get("/claude.jsonl");
+    expect(entry?.size).toBe(-1);
+    expect(entry?.records).toEqual([record()]);
+    expect(entry?.records[0]?.agentRole).toBeUndefined();
+    expect(entry?.records[0]?.cacheWriteCause).toBeUndefined();
+  });
+
+  it("re-parses v18 Grok entries for model calls but keeps serving v18 Claude entries", () => {
+    const original = cacheWith([
+      ["/claude.jsonl", 100, [record({ agentRole: "subagent", cacheWriteCause: "idle1h" })]],
+      ["/grok.jsonl", 100, [record({ provider: "grok", model: "grok-4.5", dedupeKey: null })]],
+    ]);
+    original.set("/grok.jsonl", { ...original.get("/grok.jsonl")!, provider: "grok" });
+    const v18 = { ...parse(makeScanCacheWriter()(original, {})), version: 18 };
+
+    const restored = decodeScanCache(JSON.parse(JSON.stringify(v18)), TEST_FORMAT_MAP);
+    expect(restored.get("/claude.jsonl")).toEqual(original.get("/claude.jsonl"));
+    expect(restored.get("/grok.jsonl")?.size).toBe(-1);
+  });
 
   it("re-parses a v14 Codex entry that skipped records and restarts a clean one when it grows", () => {
     const codex = (malformedRecords: readonly number[]): CachedFile => ({

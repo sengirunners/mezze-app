@@ -804,15 +804,23 @@ const buildExpo = Effect.fn("nativeClient.buildExpo")(function* (
   yield* prebuild;
   const output = yield* fs.makeTempDirectoryScoped({ prefix: "t3-native-client-" });
   yield* command("pod", ["install"], true, path.join(app, "ios"));
+  // Prebuild names the Xcode project after the app's display name, which a rebrand can change:
+  // build whichever workspace it made, and stage its app under the cache's fixed name.
+  const workspace = (yield* fs.readDirectory(path.join(app, "ios"))).find((name) =>
+    name.endsWith(".xcworkspace"),
+  );
+  if (!workspace)
+    return yield* new NativeClientError({ message: "Prebuild made no Xcode workspace." });
+  const scheme = workspace.slice(0, -".xcworkspace".length);
   // One device-independent arm64 simulator build installs on every iPhone and iPad simulator.
   yield* command(
     "xcrun",
     [
       "xcodebuild",
       "-workspace",
-      path.join(app, "ios/T3CodeDev.xcworkspace"),
+      path.join(app, "ios", workspace),
       "-scheme",
-      "T3CodeDev",
+      scheme,
       ...simulatorBuild,
       "-derivedDataPath",
       output,
@@ -823,7 +831,7 @@ const buildExpo = Effect.fn("nativeClient.buildExpo")(function* (
     true,
   );
   yield* command("ditto", [
-    path.join(output, "Build/Products/Debug-iphonesimulator", artifactNames.ios),
+    path.join(output, "Build/Products/Debug-iphonesimulator", `${scheme}.app`),
     path.join(staging, artifactNames.ios),
   ]);
 });

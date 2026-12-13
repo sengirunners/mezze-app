@@ -4,6 +4,7 @@ import {
   ANOTHER_ADDRESS,
   type LinkableMachine,
   linkRequestAnswerInput,
+  linkRequestAddress,
   linkRequestDefaultAccess,
   linkRequestDisplay,
   linkRequestFailureMessage,
@@ -56,8 +57,7 @@ import { WizardFooter, WizardHeader, WizardPanel, WizardPopup, WizardSteps } fro
 import { WorkLogRow } from "./WorkLog";
 
 /** Whether the agent left the machine for the user to pick. */
-const picksMachine = (item: LinkRequestItem) =>
-  item.environmentId === undefined && item.url === undefined;
+const picksMachine = (item: LinkRequestItem) => item.environmentId === undefined;
 
 /**
  * Inline card for a link an agent asked the user to make. The user picks the
@@ -147,6 +147,13 @@ function PendingLinkRequest(props: {
         </p>
         {item.reason.trim() ? <p className="text-sm text-muted-foreground">{item.reason}</p> : null}
       </div>
+      {item.failure !== undefined ? (
+        <p className="text-xs text-muted-foreground">
+          <T>
+            Last try: <Var>{item.failure}</Var>
+          </T>
+        </p>
+      ) : null}
       {error !== null ? (
         <p role="alert" className="text-xs text-destructive">
           {error}
@@ -200,7 +207,7 @@ function LinkRequestDialog(props: {
   const machines = rankMachinesByHint(listed, item.hint);
   // Null until the user picks; until then the hint's best match is picked.
   const [choice, setChoice] = useState<string | null>(null);
-  const [address, setAddress] = useState(item.url ?? "");
+  const [typedAddress, setAddress] = useState<string | null>(null);
   const [access, setAccess] = useState<AuthMcpClientAccess>(() => linkRequestDefaultAccess(item));
   // Kept with the target it was pasted for, so it never goes to another machine or address.
   const [pasted, setPasted] = useState({ key: "", code: "" });
@@ -221,6 +228,7 @@ function LinkRequestDialog(props: {
   });
   const selected = choice ?? linkRequestInitialMachine(item, machines);
   const target = linkRequestTarget(item, machines, selected, messages);
+  const address = linkRequestAddress(item, target, typedAddress);
   const targetName =
     target.kind === "machine" ? target.label : linkRequestTargetName(item, messages);
   // Without a catalog entry or an address, the name is the generic "a machine".
@@ -260,7 +268,7 @@ function LinkRequestDialog(props: {
   const canMint = pairing.kind === "mint";
   const waiting = pairing.kind === "checking" || pairing.kind === "unavailable" ? pairing : null;
   // An address the agent gave is already filled in; only one the user must type is asked for.
-  const asksAddress = needsAddress && item.url === undefined;
+  const asksAddress = needsAddress && (target.kind === "machine" || item.url === undefined);
   const useExisting = target.kind === "machine" && target.linked;
   // A named machine with an address it answers at has nothing to choose before access.
   const steps: ReadonlyArray<LinkStep> =
@@ -272,7 +280,7 @@ function LinkRequestDialog(props: {
 
   const reset = () => {
     setChoice(null);
-    setAddress(item.url ?? "");
+    setAddress(null);
     setAccess(linkRequestDefaultAccess(item));
     setPasted({ key: "", code: "" });
     setManualFor(null);
@@ -308,7 +316,8 @@ function LinkRequestDialog(props: {
     }
     return linkRequestAnswerInput(item, {
       type: "link",
-      target: target.kind === "machine" && target.urls.length > 0 ? target : { url: address },
+      target: target.kind === "machine" ? target : { url: address },
+      address,
       access,
       pairingCode: code,
     });
@@ -392,6 +401,7 @@ function LinkRequestDialog(props: {
                     disabled={busy}
                     onChange={(next) => {
                       setChoice(next);
+                      setAddress(null);
                       setError(null);
                     }}
                   />

@@ -26,6 +26,7 @@ import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as HandoffTestkit from "./handoff/ThreadHandoff.testkit.ts";
 import * as Option from "effect/Option";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
@@ -780,31 +781,74 @@ it.live("a steer that restarts the turn leaves its open card answerable", () =>
   ),
 );
 
-it.live("a code the box refuses fails the request with its reason, and links nothing", () =>
+it.live("a failed code keeps the card pending through retries until one successful wake", () =>
+  withBoth((a, b) =>
+    Effect.gen(function* () {
+      yield* seedThread(a);
+      const request = { url: b.url, clientRequestId: "retry-box" };
+      yield* a.call(request);
+      const card = yield* pendingCard(a);
+      const answer = {
+        threadId,
+        turnItemId: card.id,
+        answer: {
+          type: "link" as const,
+          urls: [b.url] as const,
+          access: "auto" as const,
+          pairingCode: "not-a-real-code",
+        },
+      };
+      for (const code of ["not-a-real-code", "another-bad-code"]) {
+        const attempt = yield* a.requests
+          .answer({ ...answer, answer: { ...answer.answer, pairingCode: code } })
+          .pipe(Effect.result);
+        expect(attempt).toMatchObject({ _tag: "Failure", failure: { reason: "link_failed" } });
+        if (Result.isSuccess(attempt)) throw new Error("Expected retryable link failure");
+        const error = attempt.failure;
+        expect(yield* cardOf(a)).toMatchObject({
+          status: "waiting",
+          linkStatus: "pending",
+          failure: error.message,
+        });
+        expect((yield* a.call(request)).structuredContent).toMatchObject({
+          status: "pending",
+          turnItemId: card.id,
+        });
+        expect((yield* outcomeMessages(a)).messages).toHaveLength(0);
+      }
+      expect(Option.isNone(yield* a.links.get(box.environmentId))).toBe(true);
+      expect(yield* storedText(a)).not.toContain("not-a-real-code");
+      const pairing = yield* b.auth.issuePairingCredential();
+      yield* a.requests.answer({
+        ...answer,
+        answer: { ...answer.answer, pairingCode: pairing.credential },
+      });
+      expect(yield* cardOf(a)).toMatchObject({ linkStatus: "linked" });
+      const { messages } = yield* outcomeMessages(a);
+      expect(messages).toHaveLength(1);
+      expect(messages[0]).toMatchObject({ notification: { outcome: "completed" } });
+    }),
+  ),
+);
+
+it.live("declining after a link failure wakes once with the last reason", () =>
   withBoth((a, b) =>
     Effect.gen(function* () {
       yield* seedThread(a);
       yield* a.call({ url: b.url });
       const card = yield* pendingCard(a);
-      yield* a.requests.answer({
-        threadId,
-        turnItemId: card.id,
-        answer: {
-          type: "link",
-          urls: [b.url],
-          access: "auto",
-          pairingCode: "not-a-real-code",
-        },
-      });
-      const failed = yield* cardOf(a);
-      expect(failed).toMatchObject({ status: "failed", linkStatus: "failed" });
-      const reason = failed?.type === "link_request" ? failed.failure : undefined;
-      expect(reason?.length).toBeGreaterThan(0);
+      const error = yield* a.requests
+        .answer({
+          threadId,
+          turnItemId: card.id,
+          answer: { type: "link", urls: [b.url], access: "auto", pairingCode: "bad-code" },
+        })
+        .pipe(Effect.flip);
+      yield* a.requests.answer({ threadId, turnItemId: card.id, answer: { type: "decline" } });
       const { messages } = yield* outcomeMessages(a);
-      expect(messages[0]).toMatchObject({ notification: { outcome: "failed" } });
-      expect(messages[0]!.text).toContain(reason);
-      expect(Option.isNone(yield* a.links.get(box.environmentId))).toBe(true);
-      expect(yield* storedText(a)).not.toContain("not-a-real-code");
+      expect(messages).toHaveLength(1);
+      expect(messages[0]!.text).toContain(`declined after it failed: ${error.message}`);
+      expect(yield* cardOf(a)).toMatchObject({ linkStatus: "declined", failure: error.message });
     }),
   ),
 );
@@ -903,16 +947,19 @@ it.live("a link that expired goes through the card, so the user can link it agai
       expect(asked.structuredContent).toMatchObject({ status: "pending" });
       const card = yield* pendingCard(a);
 
-      // Keeping the expired link is no answer: the card fails and says why.
+      // Keeping an expired link leaves the card open for a fresh pairing code.
       yield* a.requests
         .answer({
           threadId,
           turnItemId: card.id,
           answer: { type: "use-existing", environmentId: box.environmentId },
         })
-        .pipe(afterLinksExpire);
-      expect(yield* cardOf(a)).toMatchObject({ linkStatus: "failed" });
-      expect((yield* outcomeMessages(a)).messages[0]!.text).toContain("expired");
+        .pipe(afterLinksExpire, Effect.flip);
+      expect(yield* cardOf(a)).toMatchObject({
+        linkStatus: "pending",
+        failure: expect.stringContaining("expired"),
+      });
+      expect((yield* outcomeMessages(a)).messages).toHaveLength(0);
     }),
   ),
 );

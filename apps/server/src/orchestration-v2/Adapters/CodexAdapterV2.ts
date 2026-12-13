@@ -136,6 +136,8 @@ import {
   resolveAttachmentPathById,
 } from "../../attachmentStore.ts";
 import * as PortScanner from "../../preview/PortScanner.ts";
+import * as ZmRunEnvironment from "../../zm/automations/runEnvironment.ts";
+import * as ZmCodexAccounts from "../../zm/codexAccounts/CodexAccounts.ts";
 import { getCodexServiceTierOptionValue } from "../../codexModelOptions.ts";
 import { ServerConfig } from "../../config.ts";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
@@ -1874,6 +1876,7 @@ function codexThreadRuntimeParams(input: {
   readonly mcpServerNames?: CodexMcpServerNames;
   readonly modelSelection?: { readonly model: string };
   readonly runtimePolicy?: ProviderAdapter.ProviderAdapterV2RuntimePolicy;
+  readonly scheduledTaskId?: ProviderAdapter.ProviderAdapterV2TurnMessage["scheduledTaskId"];
   readonly reasoningEffort?: string | undefined;
   readonly backgroundCompaction: boolean;
 }): {
@@ -1939,6 +1942,7 @@ function codexThreadRuntimeParams(input: {
                 ]),
             ),
           }),
+      ...ZmRunEnvironment.codexScheduledRunConfig(input.scheduledTaskId),
       ...mcpServerConfig,
       // A partial entry for a server Codex has no definition of fails the thread, so only the
       // names its config defines are switched off.
@@ -2237,6 +2241,10 @@ export const layerAppServerClientFactory: Layer.Layer<
         const environment = {
           ...codexAppServerEnvironment(input.environment),
           ...(input.settings.homePath ? { CODEX_HOME: input.settings.homePath } : {}),
+          ...(yield* ZmCodexAccounts.activeCodexAccountEnvironment(
+            input.instanceId,
+            input.settings.homePath,
+          )),
         };
         const binaryPath = input.settings.binaryPath || "codex";
         const args = yield* resolveCodexAppServerArgs({
@@ -9476,6 +9484,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                       mcpServerNames,
                       modelSelection: threadInput.modelSelection,
                       runtimePolicy: threadInput.runtimePolicy,
+                      scheduledTaskId: threadInput.scheduledTaskId,
                       reasoningEffort: codexReasoningEffort(models, threadInput.modelSelection),
                     }),
                     threadSource: IdAllocator.isDelegatedTaskThread(threadInput.threadId)
@@ -9544,6 +9553,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                   ...(threadInput.runtimePolicy === undefined
                     ? {}
                     : { runtimePolicy: threadInput.runtimePolicy }),
+                  scheduledTaskId: threadInput.scheduledTaskId,
                 }),
                 ...(threadInput.restartContinuationRunId === undefined ||
                 threadInput.runtimePolicy === undefined

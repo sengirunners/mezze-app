@@ -19,6 +19,12 @@ import {
   type WorkspaceTabsState,
 } from "./workspace-tabs-state";
 
+vi.mock("../../../zm/zmTabs", async (actual) => ({
+  ...(await actual<object>()),
+  Z3_TAB_ORDER: ["threads", "pullRequests", "issues", "usage"],
+  Z3_FIRST_TAB: "threads",
+}));
+
 describe("workspace root navigation", () => {
   it("retains separate queries and positions across tabs, and cancels only the current search", () => {
     let state = initialWorkspaceTabsState();

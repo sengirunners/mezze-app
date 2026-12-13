@@ -73,6 +73,8 @@ import {
   SECRET_REQUEST_UNSAVED_NOTE,
 } from "@t3tools/contracts";
 import { getProviderOptionCurrentValue, withLegacyUltracodeEffort } from "@t3tools/shared/model";
+import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
+import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { runRanAfter } from "@t3tools/shared/orchestrationV2ThreadError";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
@@ -161,6 +163,8 @@ import { WITHHELD, withoutWebhookUrlToken } from "../scheduledTasks/webhookUrlTo
 import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
 import * as RemoteDelegation from "../peer/RemoteDelegation.ts";
+import { delegatedSecretRequestRefusal } from "../zm/delegatedSecretRequest.ts";
+import { sharedCheckoutWarning, withSharedCheckoutWarning } from "../zm/sharedCheckoutWarning.ts";
 
 const DEFAULT_SECRET_REQUEST_TIMEOUT_MS = 10 * 60 * 1_000;
 const MAX_SECRET_REQUEST_TIMEOUT_MS = 60 * 60 * 1_000;
@@ -444,6 +448,14 @@ function capabilityModelOption(descriptor: ProviderOptionDescriptor): Orchestrat
       descriptor.type === "boolean" ? [false, true] : descriptor.options.map((choice) => choice.id),
     ...(defaultValue === undefined ? {} : { default: defaultValue }),
   };
+}
+
+function namesNoModel(target: OrchestratorMcpTarget | undefined): boolean {
+  return (
+    target?.providerInstanceId === undefined &&
+    target?.driverKind === undefined &&
+    target?.model === undefined
+  );
 }
 
 const ACP_DRIVER_KIND = ProviderDriverKind.make("acpRegistry");
@@ -1846,33 +1858,53 @@ const make = Effect.gen(function* () {
       })
       .pipe(Effect.mapError(threadManagementFailure));
 
+  const resolveInheritedSelection = (input: {
+    readonly parent: Pick<OrchestrationV2ThreadProjection, "thread">;
+    readonly target: OrchestratorMcpTarget | undefined;
+    readonly providers: ReadonlyArray<ServerProvider>;
+    readonly committedSelection?: ModelSelection | undefined;
+  }) => {
+    const parentSelection = input.parent.thread.modelSelection;
+    if (!namesNoModel(input.target)) return Effect.succeed(parentSelection);
+    if (input.committedSelection !== undefined) return Effect.succeed(input.committedSelection);
+    return Effect.gen(function* () {
+      const settings = yield* serverSettings.getSettings;
+      return (
+        resolveNewThreadModelSelection({
+          defaultSelection: parentSelection,
+          fallbackSelection: settings.fallbackModelSelection,
+          providers: input.providers,
+          now: DateTime.toEpochMillis(yield* DateTime.now),
+          settings,
+          projectId: input.parent.thread.projectId,
+        }).selection ?? parentSelection
+      );
+    }).pipe(Effect.orElseSucceed(() => parentSelection));
+  };
+
   const resolveTargetRechecking = (
     input: Parameters<typeof resolveTarget>[0] & { readonly cwd: string | undefined },
   ) => {
-    const instanceId =
-      input.target?.providerInstanceId ??
-      (input.target?.driverKind === undefined
-        ? input.parent.thread.modelSelection.instanceId
-        : undefined);
-    const resolved = resolveTarget({
-      ...input,
-      providers: withWorkspaceModels(input.providers, input.cwd),
-    });
-    if (instanceId === undefined) return resolved;
-    return resolved.pipe(
+    const scoped = { ...input, providers: withWorkspaceModels(input.providers, input.cwd) };
+    if (input.target?.providerInstanceId === undefined && input.target?.driverKind !== undefined) {
+      return resolveTarget(scoped);
+    }
+    return resolveTarget(scoped).pipe(
       Effect.catchIf(
         (error) => error.code === "provider_unavailable" || error.code === "model_unavailable",
         () =>
-          (input.cwd === undefined
-            ? providerRegistry.refreshInstance(instanceId)
-            : providerRegistry
-                .refreshInstance(instanceId)
-                .pipe(Effect.andThen(scanWorkspace(instanceId, input.cwd)))
-          ).pipe(
-            Effect.flatMap((providers) =>
-              resolveTarget({ ...input, providers: withWorkspaceModels(providers, input.cwd) }),
-            ),
-          ),
+          Effect.gen(function* () {
+            const instanceId =
+              input.target?.providerInstanceId ??
+              (yield* resolveInheritedSelection(scoped)).instanceId;
+            const refreshed = yield* providerRegistry.refreshInstance(instanceId);
+            const providers =
+              input.cwd === undefined ? refreshed : yield* scanWorkspace(instanceId, input.cwd);
+            return yield* resolveTarget({
+              ...input,
+              providers: withWorkspaceModels(providers, input.cwd),
+            });
+          }),
       ),
     );
   };
@@ -1908,9 +1940,12 @@ const make = Effect.gen(function* () {
     readonly skipProjectEnablementFilter?: boolean;
     /** A retry replays its accepted command; refusing it here would lose that replay. */
     readonly skipAgentModeRefusal?: boolean;
+    /** An implicit replay inherits what the accepted request committed, since the usage fallback can differ by now. */
+    readonly committedSelection?: ModelSelection | undefined;
   }): Effect.fn.Return<ResolvedTarget, OrchestratorMcpFailure> {
     const requestedInstanceId = input.target?.providerInstanceId;
     const requestedDriver = input.target?.driverKind;
+    const inheritedSelection = yield* resolveInheritedSelection(input);
     const orchestrationCapableInstanceIds = yield* loadOrchestrationCapableInstanceIds();
     let instanceId = requestedInstanceId;
 
@@ -1957,7 +1992,7 @@ const make = Effect.gen(function* () {
         );
       }
     }
-    instanceId ??= input.parent.thread.modelSelection.instanceId;
+    instanceId ??= inheritedSelection.instanceId;
 
     const provider = input.providers.find((candidate) => candidate.instanceId === instanceId);
     if (provider === undefined) {
@@ -1983,7 +2018,6 @@ const make = Effect.gen(function* () {
       );
     }
 
-    const inheritedSelection = input.parent.thread.modelSelection;
     const requestedModel = input.target?.model;
     const antigravityTarget =
       requestedModel === undefined ? undefined : antigravitySuffixedModel(provider, requestedModel);
@@ -2922,6 +2956,8 @@ const make = Effect.gen(function* () {
         yield* Metrics.increment(Metrics.secretRequestsTotal, { status: "saved_pasted" });
         return { status: "saved" as const, file };
       }
+      const zmDelegatedRefusal = delegatedSecretRequestRefusal(parent.thread);
+      if (zmDelegatedRefusal !== undefined) return yield* zmDelegatedRefusal;
       const runId = run.id;
       const nodeId = run.rootNodeId;
       const key = `${runId}:${yield* requestKey(input.clientRequestId)}`;
@@ -3207,9 +3243,18 @@ const make = Effect.gen(function* () {
           ...(title === undefined ? {} : { title }),
           target: { ...input.target, environmentId },
         });
-        return yield* input.mode === "wait"
+        const warning = yield* sharedCheckoutWarning(
+          threadManagement,
+          scope.thread.threadId,
+          taskId,
+          {
+            environmentId,
+          },
+        );
+        const remote = yield* input.mode === "wait"
           ? awaitTask(scope, taskId, taskId, input.timeoutMs)
           : readTask(scope, taskId, false, true);
+        return withSharedCheckoutWarning(remote, warning);
       }
       const { scope, parent } = yield* loadThreadCaller(callerScope, "delegate_task");
       if (
@@ -3242,12 +3287,19 @@ const make = Effect.gen(function* () {
         operation: "delegate-task",
       });
       const isRetryOfAcceptedDelegation = yield* threadManagement.hasReceipt(commandId);
+      const committedChild =
+        isRetryOfAcceptedDelegation && namesNoModel(input.target)
+          ? yield* threadManagement
+              .getThreadShell(IdAllocator.derive.delegatedTaskThread({ commandId }))
+              .pipe(Effect.orElseSucceed(() => null))
+          : null;
       const target = yield* resolveTargetRechecking({
         parent,
         target: input.target,
         providers,
         cwd: yield* parentWorkspaceCwd(parent),
         skipProjectEnablementFilter: isRetryOfAcceptedDelegation,
+        committedSelection: committedChild?.modelSelection,
         skipAgentModeRefusal: isRetryOfAcceptedDelegation,
       });
       const runtimeMode = yield* resolveRuntimeMode(
@@ -3395,9 +3447,19 @@ const make = Effect.gen(function* () {
               runId: childRunEvent.event.payload.id,
             });
           }
-          return yield* input.mode === "wait"
+          const warning = yield* sharedCheckoutWarning(
+            threadManagement,
+            scope.thread.threadId,
+            taskId,
+            {
+              worktreePath: parent.thread.worktreePath,
+              ...(input.isolation === undefined ? {} : { isolation: input.isolation }),
+            },
+          );
+          const delegated = yield* input.mode === "wait"
             ? awaitTask(scope, taskId, key, input.timeoutMs, restore)
             : restore(readTask(scope, taskId, false, true));
+          return withSharedCheckoutWarning(delegated, warning);
         }),
       );
     }),
@@ -3667,7 +3729,7 @@ const make = Effect.gen(function* () {
               const target = yield* resolveTargetRechecking({
                 parent,
                 target:
-                  committedThread === null
+                  committedThread === null || namesNoModel(request.target)
                     ? request.target
                     : {
                         ...request.target,
@@ -3676,6 +3738,7 @@ const make = Effect.gen(function* () {
                 providers,
                 cwd,
                 skipProjectEnablementFilter: isRetryOfAcceptedCreation,
+                committedSelection: committedThread?.modelSelection,
                 skipAgentModeRefusal: isRetryOfAcceptedCreation,
               });
               const runtimeMode = yield* resolveRuntimeMode(

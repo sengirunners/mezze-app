@@ -1,3 +1,11 @@
+import {
+  CommandId,
+  MessageId,
+  type OrchestrationV2Command,
+  type ServerProvider,
+  type ServerSettings as ServerSettingsValue,
+} from "@t3tools/contracts";
+import { availableAccountSelection } from "@t3tools/shared/usageLimits";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -5,6 +13,14 @@ import * as Stream from "effect/Stream";
 import type { OrchestrationV2DomainEvent } from "@t3tools/contracts";
 import * as DueHint from "../scheduling/DueHint.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
+import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
+import {
+  ACCOUNT_SWITCH_WINDOW_MS,
+  zmAgentSwitchSelection,
+  zmLimitedUntil,
+  zmLimitKey,
+  zmMaySwitchAccount,
+} from "../zm/limits/accountSwitch.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
@@ -12,6 +28,73 @@ import * as Orchestrator from "./Orchestrator.ts";
 import * as ThreadManagement from "./ThreadManagementService.ts";
 import { routineSpan } from "@t3tools/shared/observability";
 import { limitRecoveryCommand } from "./usageLimitRecovery.ts";
+
+// How long an account that failed its own limit without a reported reset stays off the switch list.
+const UNKNOWN_RESET_LIMIT_MS = 60 * 60 * 1000;
+
+/** Continues a thread that just hit a usage limit on another account with usage left. */
+export function limitSwitchCommand(
+  thread: ProjectionStore.ProjectionLimitRecoveryCandidate,
+  input: {
+    readonly providers: ReadonlyArray<ServerProvider>;
+    readonly settings: ServerSettingsValue;
+    readonly nowMs: number;
+    /** Accounts (zm: agents, by zmLimitKey) that hit a limit here until the given reset. */
+    readonly limitedUntil: ReadonlyMap<string, number>;
+  },
+): OrchestrationV2Command | null {
+  if (
+    thread.status !== "failed" ||
+    thread.lastErrorClass !== "usage_limit" ||
+    !thread.latestRunId ||
+    thread.archivedAt !== null ||
+    thread.settledOverride === "settled" ||
+    thread.pendingRuntimeRequest !== null ||
+    input.nowMs - DateTime.toEpochMillis(thread.latestRunCompletedAt ?? thread.updatedAt) >
+      ACCOUNT_SWITCH_WINDOW_MS ||
+    (thread.snoozedUntil != null && DateTime.toEpochMillis(thread.snoozedUntil) > input.nowMs)
+  )
+    return null;
+  const zmAgent = zmAgentSwitchSelection(
+    thread.modelSelection,
+    input.providers,
+    input.limitedUntil,
+    input.nowMs,
+  );
+  if (zmAgent === null || (zmAgent && !input.settings.fallbackToAvailableAccounts)) return null;
+  if (zmAgent === undefined && !zmMaySwitchAccount(thread, input.providers, input.nowMs))
+    return null;
+  const selection = thread.modelSelection;
+  const next =
+    zmAgent ??
+    availableAccountSelection({
+      selection,
+      providers: input.providers.filter(
+        (provider) =>
+          provider.instanceId === selection.instanceId ||
+          (input.limitedUntil.get(provider.instanceId) ?? 0) <= input.nowMs,
+      ),
+      now: input.nowMs,
+      settings: input.settings,
+      projectId: thread.projectId,
+      exhausted: true,
+    });
+  if (next === null) return null;
+  const identity = `${thread.id}:${thread.latestRunId}`;
+  return {
+    type: "message.dispatch",
+    commandId: CommandId.make(`limit-switch:${identity}`),
+    messageId: MessageId.make(`limit-switch:${identity}`),
+    threadId: thread.id,
+    manualContinuationOfRunId: thread.latestRunId,
+    modelSelection: next,
+    text: "Continue where you left off.",
+    attachments: [],
+    dispatchMode: { type: "start_immediately" },
+    createdBy: "agent",
+    creationSource: "server",
+  };
+}
 
 // Events that can make a thread a candidate or change its command; streaming items cannot.
 const affectsLimitRecovery = (event: OrchestrationV2DomainEvent) =>
@@ -27,6 +110,10 @@ const makeSweep = Effect.gen(function* () {
   const threads = yield* ThreadManagement.ThreadManagementService;
   const orchestrator = yield* Orchestrator.OrchestratorV2;
   const settings = yield* ServerSettings.ServerSettingsService;
+  const registry = yield* ProviderRegistry.ProviderRegistry;
+  const limitedUntil = new Map<string, number>();
+  // A rejected switch is not retried every tick; the thread falls back to waiting for the reset.
+  const attemptedSwitches = new Set<string>();
   const due = DueHint.make();
   yield* forkParked(
     Stream.runForEach(orchestrator.streamDomainEvents, (event) =>
@@ -34,6 +121,8 @@ const makeSweep = Effect.gen(function* () {
     ),
   );
   yield* forkParked(Stream.runForEach(settings.streamChanges, () => due.invalidate));
+  // Z3: the usage refresh a limit triggers can land after the sweep that saw the failure.
+  yield* forkParked(Stream.runForEach(registry.streamChanges, () => due.invalidate));
   return Effect.fn("UsageLimitRecoveryWorker.sweep", { attributes: routineSpan })(function* () {
     const now = yield* DateTime.now;
     const nowMs = DateTime.toEpochMillis(now);
@@ -44,9 +133,42 @@ const makeSweep = Effect.gen(function* () {
       now,
       autoResume: preferences.autoResumeLimitedThreads,
       snooze: preferences.snoozeLimitedThreads,
+      ...(preferences.fallbackToAvailableAccounts
+        ? { switchAccountsSince: DateTime.makeUnsafe(nowMs - ACCOUNT_SWITCH_WINDOW_MS) }
+        : {}),
     });
+    const providers = preferences.fallbackToAvailableAccounts ? yield* registry.getProviders : [];
     let acted = false;
+    // Every account that just failed its own limit, not only the ones threads leave, is off the
+    // switch list: a switch target's bars can read low while its balance is spent.
     for (const thread of candidates) {
+      if (thread.status !== "failed" || thread.lastErrorClass !== "usage_limit") continue;
+      const limitKey = zmLimitKey(thread.modelSelection, providers);
+      const until = zmLimitedUntil(
+        limitKey,
+        Date.parse(thread.usageLimitResetAt ?? ""),
+        DateTime.toEpochMillis(thread.latestRunCompletedAt ?? thread.updatedAt),
+        UNKNOWN_RESET_LIMIT_MS,
+      );
+      if (until > (limitedUntil.get(limitKey) ?? 0)) limitedUntil.set(limitKey, until);
+    }
+    for (const thread of candidates) {
+      const switchCommand = preferences.fallbackToAvailableAccounts
+        ? limitSwitchCommand(thread, { providers, settings: preferences, nowMs, limitedUntil })
+        : null;
+      if (switchCommand !== null && !attemptedSwitches.has(switchCommand.commandId)) {
+        attemptedSwitches.add(switchCommand.commandId);
+        acted = true;
+        yield* threads.dispatch(switchCommand).pipe(
+          Effect.catchCause((cause) =>
+            Effect.logWarning("orchestration-v2.limit-recovery.account-switch-failed", {
+              threadId: thread.id,
+              cause,
+            }),
+          ),
+        );
+        continue;
+      }
       const command = limitRecoveryCommand(
         thread,
         preferences.autoResumeLimitedThreads,

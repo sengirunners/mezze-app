@@ -1,0 +1,77 @@
+{
+  "sessions": [
+    {
+      "activity": "Run the tests",
+      "activity_at": "2026-11-04T20:53:09.033Z",
+      "address": "dev-mac/87e66325",
+      "agent": "claude",
+      "cwd": "/home/dev/project",
+      "id": "87e66325",
+      "launcher": "01M6CPX4V6WHH3HB3CMSQXPCRS",
+      "machine": "dev-mac",
+      "managed": false,
+      "pid": 5028,
+      "project": "none",
+      "reach": "all",
+      "runtime_id": "87e66325-8194-42f4-a5ff-09f356a8b18f",
+      "started": "2026-11-04T20:47:15.845Z",
+      "state": "running",
+      "updated": "2026-11-04T20:53:09.033Z",
+      "who": {
+        "kind": "human",
+        "name": "dev"
+      }
+    },
+    {
+      "address": "dev-mac/acaf43c3",
+      "agent": "shell",
+      "busy": true,
+      "command": ["/bin/zsh"],
+      "cwd": "/home/dev/project",
+      "fg": {
+        "name": "2.1.318",
+        "pid": 26561
+      },
+      "id": "acaf43c3",
+      "jobs": 12,
+      "launcher": "01M6CPX4V6WHH3HB3CMSQXPCRS",
+      "machine": "dev-mac",
+      "managed": true,
+      "pid": 23995,
+      "project": "none",
+      "reach": "all",
+      "started": "2026-11-04T19:16:27.58Z",
+      "state": "running",
+      "term_title": "Example task",
+      "updated": "2026-11-04T20:53:08.483Z",
+      "who": {
+        "kind": "human",
+        "name": "dev"
+      }
+    },
+    {
+      "activity": "Run the tests",
+      "activity_at": "2026-11-04T20:52:46.088Z",
+      "address": "dev-mac/c9021c30",
+      "agent": "claude",
+      "cwd": "/home/dev/project",
+      "id": "c9021c30",
+      "launcher": "01M6CPX4V6WHH3HB3CMSQXPCRS",
+      "machine": "dev-mac",
+      "managed": false,
+      "model": "claude-opus-5-5",
+      "parent": "dev-mac/acaf43c3",
+      "pid": 26561,
+      "project": "01M6D9WF48WX5S477W91QXDY44",
+      "reach": "all",
+      "runtime_id": "c9021c30-c6e2-40f1-80d0-3dda77acd5c5",
+      "started": "2026-11-04T19:22:08.421Z",
+      "state": "running",
+      "updated": "2026-11-04T20:52:50.042Z",
+      "who": {
+        "kind": "human",
+        "name": "dev"
+      }
+    }
+  ]
+}

@@ -261,6 +261,10 @@ import {
   ComposerQueuedAttachmentRow,
   ComposerRestingImagePreviews,
 } from "./ComposerAttachmentStrip";
+import { ZmComposerPlugins } from "~/zm/composerPlugins/ZmComposerPlugins";
+import { machineOnlySendBlock } from "~/zm/cloudRunOn/cloudRunOn.logic";
+import { useZmCloudRunChosen } from "~/zm/cloudRunOn/ZmCloudRunOn";
+import { zmIssueCovers } from "~/zm/zmIssueCover";
 import { CollapsedComposerStopAction, ComposerPrimaryActions } from "./ComposerPrimaryActions";
 import { ComposerFooterPrimaryActions } from "./ComposerFooterControls";
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
@@ -1194,6 +1198,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // Called before the derivation below: a hook between it and its uses stops React Compiler
   // from caching the mode options, and the footer then re-renders on every keystroke.
   const managedPolicy = useManagedPolicy(environmentId);
+  const zmCloudRunChosen = useZmCloudRunChosen();
   // Same gate as Settings: a policy that allows no provider leaves nothing to add.
   const canAddProvider =
     canManageProviders && managedPolicy?.limits?.providers?.allowedDrivers?.length !== 0;
@@ -1232,14 +1237,22 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     selectedModel,
     m,
   );
+  // A draft going to Claude cloud hides the controls that clear these, and the cloud run uses
+  // none of them: only the owner's reasons and cloud's own refusals (at send) can stop it.
   const sendDisabledReason =
     externalSendDisabledReason ??
-    (multipleModelSelections?.length === 0 ? gt`Select at least one model.` : null) ??
-    (activePendingProgress
-      ? attachmentBlockReason
-      : (attachmentBlockReason ??
-        runtimeModeCeilingDenial ??
-        (multipleModelSelections === null ? providerSendBlockReason : null)));
+    machineOnlySendBlock(
+      zmCloudRunChosen,
+      (multipleModelSelections?.length === 0 ? gt`Select at least one model.` : null) ??
+        (activePendingProgress
+          ? attachmentBlockReason
+          : (attachmentBlockReason ??
+            runtimeModeCeilingDenial ??
+            (multipleModelSelections === null ? providerSendBlockReason : null))),
+    );
+  const providerBlocksSend = noProviderAvailable && !zmCloudRunChosen;
+  // A cloud run needs no provider of this machine's, so its composer never says one is missing.
+  const providerMissingNotice = showProviderUnavailable && !zmCloudRunChosen;
   const isSendDisabled = sendDisabledReason !== null;
   const selectedProviderStatus = selectedProviderEntry?.snapshot ?? null;
   const selectedProviderSkills = selectedProviderStatus
@@ -1548,7 +1561,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     isSendBusy ||
     composerSendHeld ||
     isSendDisabled ||
-    noProviderAvailable ||
+    providerBlocksSend ||
     projectSelectionRequired ||
     environmentUnavailable !== null ||
     (!hasMessageToSend && !showResumeAction);
@@ -2212,6 +2225,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   };
   const readComposerSnapshotStable = useStableCallback(readComposerSnapshot);
 
+  // Read at event time: an issue opening over the chat does not re-render the composer.
+  const isComposerCovered = () => zmIssueCovers(composerFormRef.current);
   const dictationDisabled =
     !canOperateThread ||
     environmentUnavailable !== null ||
@@ -2344,7 +2359,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const submissionTarget = activePendingProgress ? "pending-user-input" : "provider-turn";
   const submissionBlocked = isComposerSubmissionBlocked({
     submissionTarget,
-    noProviderAvailable,
+    noProviderAvailable: providerBlocksSend,
     sendDisabledReason,
     attachmentBlockReason,
     environmentUnavailable: environmentUnavailable !== null,
@@ -2364,11 +2379,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     (speechInput.preparing ? gt`Preparing voice input` : null);
   const primaryActionEnvironmentUnavailable =
     environmentUnavailable !== null ||
-    (!activePendingProgress && (noProviderAvailable || projectSelectionRequired));
+    (!activePendingProgress && (providerBlocksSend || projectSelectionRequired));
   const dictationShortcutLabel = useDictationShortcut({
     keybindings,
     speech: speechInput,
     disabled: dictationDisabled,
+    isBlocked: isComposerCovered,
     terminalOpen,
     modelPickerOpen: isComposerModelPickerOpen,
     // The chord is heard on the main window, so a pop-out's composer takes it only with focus.
@@ -3002,7 +3018,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     !isComposerApprovalState &&
     !activePendingProgress &&
     !projectSelectionRequired &&
-    !showProviderUnavailable
+    !providerMissingNotice
       ? promptSuggestion
       : null;
 
@@ -3103,6 +3119,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       composerMountedRef.current && composerDraftTargetKeyRef.current === key,
     composerEditorRef,
     isRevertingCheckpoint: () => isRevertingCheckpointRef.current,
+    isComposerCovered,
     pendingThreadImportsRef,
     setComposerCursor,
     setComposerTrigger,
@@ -3157,7 +3174,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     : composerControlsCollapsed
       ? 0
       : expandedControlsIconOnlyBlockCount;
-  const composerControls = (
+  const composerControls = zmCloudRunChosen ? null : (
     <RuntimeModeLimitsTargetContext value={runtimeModeLimitsFor}>
       <ComposerControlsBar
         environmentId={environmentId}
@@ -4600,7 +4617,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       contextRecords={composerContextRecords}
                       theme={resolvedTheme}
                     />
-                  ) : showProviderUnavailable ? (
+                  ) : providerMissingNotice ? (
                     gt`Enable a provider in Settings`
                   ) : prompt.length === 0 && offeredPromptSuggestion !== null ? (
                     <span dir="auto" className="block truncate text-start">
@@ -4819,7 +4836,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                                 : gt`Type your own answer, or leave this blank to use the selected option`
                             : projectSelectionRequired
                               ? gt`Choose a project above to start a thread`
-                              : showProviderUnavailable
+                              : providerMissingNotice
                                 ? gt`Enable a provider in Settings to send a message`
                                 : (offeredPromptSuggestion ?? m(DEFAULT_COMPOSER_PLACEHOLDER))
                       }
@@ -4909,6 +4926,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 )}
               >
                 {composerAttachButton ? <div className="me-2">{composerAttachButton}</div> : null}
+                {composerAttachButton ? (
+                  <ZmComposerPlugins
+                    targetKey={composerDraftTargetKey}
+                    threadRef={typeof composerDraftTarget === "string" ? null : composerDraftTarget}
+                    topic={activeThread?.title ?? ""}
+                    maxFileBytes={fileStagingLimit}
+                    addFiles={addComposerAttachments}
+                    insertText={insertComposerTextAtEndStable}
+                  />
+                ) : null}
                 <div
                   data-chat-composer-actions="right"
                   data-chat-composer-transition-actions="true"

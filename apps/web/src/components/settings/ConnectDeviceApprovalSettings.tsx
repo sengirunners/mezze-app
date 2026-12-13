@@ -67,7 +67,11 @@ export function ConnectDeviceApprovalSettings({
   };
 
   return (
-    <SettingsSection id="connect-devices" title={gt`T3 Connect devices`}>
+    <SettingsSection
+      id="connect-devices"
+      title={gt`T3 Connect devices`}
+      description={gt`Devices that asked to reach this machine through T3 Connect. Approve one only if you know it; revoke a trusted one you no longer use.`}
+    >
       {requests.map((request) => {
         const connectRequest = request.connectDeviceRequest;
         if (!connectRequest) return null;

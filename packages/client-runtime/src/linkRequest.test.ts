@@ -12,7 +12,9 @@ import {
   linkableMachines,
   linkPairing,
   linkRequestAnswerInput,
+  linkRequestAddress,
   linkRequestFailureMessage,
+  linkRequestInitialMachine,
   linkRequestTarget,
   linkRequestTargetName,
   staleLinkChoices,
@@ -361,7 +363,11 @@ describe("linkRequestTarget", () => {
       label: "Box",
     };
     expect(linkRequestTarget(unfamiliar, [box], null)).toEqual({ kind: "address" });
-    expect(linkRequestTarget(unfamiliar, [box], box.environmentId)).toEqual({ kind: "address" });
+    expect(linkRequestInitialMachine(unfamiliar, [box])).toBe(ANOTHER_ADDRESS);
+    expect(linkRequestTarget(unfamiliar, [box], box.environmentId)).toMatchObject({
+      kind: "machine",
+      urls: box.urls,
+    });
     expect(linkRequestTargetName(unfamiliar)).toBe("https://other.example");
     // A username in the address must not pass for the host the code goes to.
     expect(linkRequestTargetName({ url: "https://box.t3connect.example@other.example/x" })).toBe(
@@ -377,7 +383,7 @@ describe("linkRequestTarget", () => {
       urls: box.urls,
       linked: false,
     });
-    expect(linkRequestTarget({ url: "http://box.t3connect.example" }, [box], null)).toEqual({
+    expect(linkRequestTarget({ url: "http://unknown.t3connect.example" }, [box], null)).toEqual({
       kind: "address",
     });
     expect(linkRequestTarget({ url: "not a url" }, [box], null)).toEqual({ kind: "address" });
@@ -389,6 +395,86 @@ describe("linkRequestTarget", () => {
     expect(linkRequestTarget({ url: "http://10.0.0.2:3773" }, [box, mini], null)).toEqual({
       kind: "address",
     });
+  });
+
+  it("uses an unmatched URL only to suggest one exact saved name, and sends saved addresses", () => {
+    const asked = { url: "http://box.tailnet.ts.net:3773/" };
+    const target = linkRequestTarget(asked, [box], null);
+    expect(linkRequestInitialMachine(asked, [box])).toBe(box.environmentId);
+    expect(target).toEqual({
+      kind: "machine",
+      environmentId: box.environmentId,
+      label: box.label,
+      urls: box.urls,
+      linked: false,
+    });
+    if (target.kind !== "machine") throw new Error("Expected saved machine");
+    expect(
+      linkRequestAnswerInput(item, {
+        type: "link",
+        target,
+        access: "full-access",
+        pairingCode: "code",
+      })?.answer,
+    ).toMatchObject({ urls: box.urls, environmentId: box.environmentId });
+    expect(linkRequestTarget(asked, [box], ANOTHER_ADDRESS)).toEqual({ kind: "address" });
+    expect(
+      linkRequestAnswerInput(item, {
+        type: "link",
+        target: { url: asked.url },
+        access: "auto",
+        pairingCode: "code",
+      })?.answer,
+    ).toMatchObject({ urls: [asked.url] });
+    const twin = { ...box, environmentId: EnvironmentId.make("environment-twin") };
+    expect(linkRequestInitialMachine(asked, [box, twin])).toBe(ANOTHER_ADDRESS);
+    expect(linkRequestTarget(asked, [box, twin], null)).toEqual({ kind: "address" });
+    expect(linkRequestTarget({ url: "https://bo.example" }, [box], null)).toEqual({
+      kind: "address",
+    });
+    expect(linkRequestTarget(asked, [box, twin], twin.environmentId)).toMatchObject({
+      kind: "machine",
+      environmentId: twin.environmentId,
+      urls: twin.urls,
+    });
+    const matchingOrigin = { url: box.urls[1] };
+    const otherMachine = { ...twin, urls: ["https://another.example"] };
+    expect(
+      linkRequestTarget(matchingOrigin, [box, otherMachine], otherMachine.environmentId),
+    ).toMatchObject({
+      kind: "machine",
+      environmentId: twin.environmentId,
+    });
+    expect(linkRequestTarget(matchingOrigin, [box], ANOTHER_ADDRESS)).toEqual({ kind: "address" });
+    expect(linkRequestInitialMachine({ url: "https://unknown.example" }, [box])).toBe(
+      ANOTHER_ADDRESS,
+    );
+    const screenless = { ...box, urls: [] };
+    const withoutUrls = linkRequestTarget({ url: "https://box.evil.example" }, [screenless], null);
+    expect(withoutUrls).toMatchObject({ kind: "machine", urls: [] });
+    expect(linkRequestAddress({ url: "https://box.evil.example" }, withoutUrls, null)).toBe("");
+    expect(linkRequestAddress(asked, { kind: "address" }, null)).toBe(asked.url);
+    expect(linkRequestAddress(asked, withoutUrls, "https://user.example")).toBe(
+      "https://user.example",
+    );
+    if (withoutUrls.kind !== "machine") throw new Error("Expected saved machine");
+    expect(
+      linkRequestAnswerInput(item, {
+        type: "link",
+        target: withoutUrls,
+        access: "auto",
+        pairingCode: "code",
+      }),
+    ).toBeNull();
+    expect(
+      linkRequestAnswerInput(item, {
+        type: "link",
+        target: withoutUrls,
+        address: "https://user.example",
+        access: "auto",
+        pairingCode: "code",
+      })?.answer,
+    ).toMatchObject({ environmentId: box.environmentId, urls: ["https://user.example"] });
   });
 
   it("links the machine the agent named or the user picked, at the addresses this app has", () => {

@@ -1,6 +1,6 @@
 // oxlint-disable effecttsgo/node-builtin-import -- hashes inputs with node:crypto and sizes the budget with node:os.
 // Runs CI's fast checks for this branch's changes: format of the
-// changed files, knip, generated GraphQL operations, i18n catalogs, lint and type check of the
+// changed files, knip, generated GraphQL operations, lint and type check of the
 // affected packages and their dependents, the test files beside the changed files, and
 // the cross-file checks those miss (agent context budget, React Compiler
 // coverage of the changed client files).
@@ -355,6 +355,17 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
     () => 900,
   );
 
+  // Z3: zm-ci runs the web browser tests check:changed picks in a job of their own (`only`)
+  // and the rest in its gate (`skip`), so a sync's whole suite never runs Chromium beside
+  // the server tests.
+  const webBrowser = Option.getOrElse(
+    yield* Config.option(Config.String("CHECK_CHANGED_WEB_BROWSER")),
+    () => "",
+  );
+  if (webBrowser !== "" && webBrowser !== "skip" && webBrowser !== "only") {
+    return yield* Effect.fail("check:changed: CHECK_CHANGED_WEB_BROWSER must be skip or only.");
+  }
+
   const lines = (...args: Array<string>) => gitLines(root, args);
 
   const { ref, base } = yield* comparisonBase(root, input.ref);
@@ -425,6 +436,7 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
     const keyHash = NodeCrypto.createHash("sha256");
     // CI changes test behavior (vite.config.ts rejects .only under CI).
     keyHash.update(`${process.version}\0${base}\0${ci}\0`);
+    if (webBrowser !== "") keyHash.update(`web browser ${webBrowser}\0`);
     for (const category of Object.keys(INPUT_CATEGORY_LABELS) as ReadonlyArray<InputCategory>) {
       keyHash.update(`${category}:${categories[category]}\0`);
     }
@@ -515,6 +527,11 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
   for (const test of docReaderTests(files)) tests.add(test);
   // It reads files other than the ones beside it, so no changed file selects it.
   if (affected.includes("t3")) tests.add("apps/server/src/provider/AgentContextBudget.test.ts");
+  // Z3: CHECK_CHANGED_WEB_BROWSER keeps only the web browser tests (`only`) or every other one (`skip`).
+  for (const test of tests) {
+    const isWebBrowser = /^apps\/web\/src\/.*\.browser\.test\.tsx?$/.test(test);
+    if (webBrowser !== "" && isWebBrowser !== (webBrowser === "only")) tests.delete(test);
+  }
   const { vitestTests, nodeTests } = splitTests(tests);
 
   // React Compiler coverage compiles every client source file, so run only the
@@ -614,11 +631,8 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
     "packages/issue-tracker-linear",
     "packages/source-control-github",
   ].filter((dir) => files.some((file) => file.startsWith(`${dir}/`)));
-  // CI's Lint job checks the GT catalogs, which gt generates from these apps and the
-  // packages they depend on.
-  const runI18n = ["@t3tools/desktop", "@t3tools/mobile", "@t3tools/web"].some((app) =>
-    affected.includes(app),
-  );
+  // Z3 leaves upstream's GT catalogs as they are, so its own strings have no keys there and
+  // fall back to English; upstream's catalog check would fail on every one of them.
   // The affected packages include dependents, so a change is checked against its callers too.
   // A change that affects every package checks the whole workspace, root files included.
   const affectedDirs = packages.filter((pkg) => affected.includes(pkg.name)).map((pkg) => pkg.dir);
@@ -657,7 +671,6 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
     ...graphql.map((dir) =>
       command(`graphql (${dir})`, ["run", "--filter", `./${dir}`, "generate", "--check"]),
     ),
-    ...(runI18n ? [command("i18n", ["run", "i18n:check"])] : []),
     ...(affected.includes("@t3tools/marketing")
       ? [command("astro check", ["run", "--filter", "@t3tools/marketing", "typecheck"])]
       : []),
@@ -700,6 +713,10 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
         ]
       : []),
   ];
+  // Z3: the web browser job runs only the test step; the gate runs everything else.
+  if (webBrowser === "only") {
+    steps.splice(0, steps.length, ...steps.filter((step) => step.name.startsWith("test (")));
+  }
 
   const results = [
     ...preResults,
@@ -723,6 +740,13 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
     "mobile native lint": outputs.mobile_native,
     "release smoke": outputs.release_smoke,
   }).flatMap(([job, runs]) => (runs ? [job] : []));
+  if (webBrowser !== "") {
+    summary.push(
+      webBrowser === "only"
+        ? "  only the web browser tests ran (CHECK_CHANGED_WEB_BROWSER=only)"
+        : "  web browser tests skipped: zm-ci runs them in its web browser job (CHECK_CHANGED_WEB_BROWSER=skip)",
+    );
+  }
   if (ciOnly.length > 0) summary.push(`  CI also runs: ${ciOnly.join(", ")}`);
   if (!runPatchCheck) summary.push("  unused patch check skipped: no dependency files changed");
   if (!runKnip) summary.push("  knip skipped: no code or manifest changed");

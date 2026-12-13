@@ -169,6 +169,7 @@ import { deriveLayout } from "./lib/layout";
 import { useNativeLayoutMetrics } from "./native/native-layout-metrics";
 import { isPresentedRoute } from "./native/workspace-stack-projection";
 import { workspaceDetailRouter } from "./features/layout/workspace/workspace-detail-selection";
+import { ZM_ROOT_SCREENS } from "./zm/zmScreens";
 
 const settingsPage = () => pageRoute({ itemStyle: "standard" });
 
@@ -907,12 +908,13 @@ const RootStackConfig = createWorkspaceStackNavigator({
     }),
     ConnectionsNew: createNativeStackScreen({
       screen: ConnectionsNewRouteScreen,
-      linking: "connections/new",
+      linking: { path: "connections/new", alias: ["pair"] },
       options: ({ route }) =>
         route.params?.mode === "direct"
           ? sheetRoute({ detent: "full" })
           : sheetRoute({ detent: 0.55, maxDetent: 0.7 }),
     }),
+    ...ZM_ROOT_SCREENS,
     NotFound: createNativeStackScreen({
       screen: NotFoundScreen,
       linking: "*",

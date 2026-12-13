@@ -67,6 +67,7 @@ import {
 import { type ChatMessage, DEFAULT_INTERACTION_MODE } from "../../types";
 import { recordPromptSent } from "../GitHubStarPrompt";
 import { stackedThreadToast, toastManager } from "../ui/toast";
+import { zmCloudRunIsChosen, zmSendToCloudRun } from "~/zm/cloudRunOn/ZmCloudRunOn";
 import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
 import { rememberCopiedComposerAttachments } from "~/lib/copiedComposerAttachments";
 import {
@@ -520,17 +521,23 @@ export function useComposerSend(input: ComposerSendInput) {
         }),
       );
     };
+    // A cloud run starts no thread, so the thread's own states do not hold it back.
+    const cloudRunChosen = activeThread
+      ? zmCloudRunIsChosen(draftId, activeThread.environmentId)
+      : false;
     if (
       !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope) ||
       !activeThread ||
       // Saving a queued edit is fine; steering or restarting with it starts a turn.
-      (input.workspaceMissing &&
+      (!cloudRunChosen &&
+        input.workspaceMissing &&
         (!queuedRunEdit.isEditing || dispatchMode === "steer" || dispatchMode === "restart")) ||
-      isRevertingCheckpoint ||
+      (!cloudRunChosen &&
+        (isRevertingCheckpoint ||
+          threadDetailLoading ||
+          feedbackUploadsInFlightRef.current.has(routeThreadKey))) ||
       !clientSettingsHydrated ||
-      threadDetailLoading ||
-      readPendingEnvironmentChange() !== null ||
-      feedbackUploadsInFlightRef.current.has(routeThreadKey)
+      readPendingEnvironmentChange() !== null
     ) {
       notifyDirectAnnotationAttached();
       return;
@@ -575,6 +582,20 @@ export function useComposerSend(input: ComposerSendInput) {
         }),
         id: `chat-send-environment-unavailable:${toastSlot}`,
       });
+      return;
+    }
+    if (
+      zmSendToCloudRun({
+        draftId,
+        thread: activeThread,
+        isGitRepo,
+        sendContext: sendCtx,
+        hasDirectAnnotation: directAnnotation !== undefined,
+        composerDraftTarget,
+        promptRef,
+        composerRef,
+      })
+    ) {
       return;
     }
     // Where side chats are unavailable, `/side` text can still be a literal answer.

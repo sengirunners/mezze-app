@@ -7,6 +7,11 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import { PlusIcon, ScaleIcon } from "lucide-react";
 import { Fragment, memo, useState } from "react";
 import { T, useGT } from "gt-react";
+import {
+  useZmCloudRunOn,
+  ZmCloudRunIcon,
+  ZmCloudRunSelectGroup,
+} from "~/zm/cloudRunOn/ZmCloudRunOn";
 
 import {
   handleHighlightedPinKeyDown,
@@ -57,6 +62,7 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
   const [open, setOpen] = useState(false);
   const setEnvironmentPinned = useSetEnvironmentPinned();
   const composerFloatingLayerProps = useComposerMenuProps();
+  const zmCloudRunOn = useZmCloudRunOn(environmentId);
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const shortcutLabel = shortcutLabelForCommand(keybindings, "composer.host");
   const pinShortcutLabel = shortcutLabelForCommand(keybindings, "thread.pin");
@@ -77,6 +83,7 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
       label: env.label,
     })),
     ...(onAddToMachine ? [{ value: ADD_MACHINE_VALUE, label: gt`Add to another machine` }] : []),
+    ...(zmCloudRunOn?.selectItems ?? []),
   ];
 
   // Match the xs control's height and padding: the composer strip has no min-height,
@@ -104,8 +111,11 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
       modal={false}
       open={open}
       onOpenChange={setOpen}
-      value={autoEnvironmentLabel ? AUTO_VALUE : environmentValue(environmentId)}
+      value={
+        zmCloudRunOn?.value ?? (autoEnvironmentLabel ? AUTO_VALUE : environmentValue(environmentId))
+      }
       onValueChange={(value) => {
+        if (zmCloudRunOn?.takeValue(value)) return;
         if (value === ADD_MACHINE_VALUE) {
           onAddToMachine?.();
         } else if (value === AUTO_VALUE) {
@@ -128,12 +138,17 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
         }
         label={
           <>
-            {autoEnvironmentLabel ?? activeEnvironment?.label ?? gt`Run on`}
+            {zmCloudRunOn?.chosen?.label ??
+              autoEnvironmentLabel ??
+              activeEnvironment?.label ??
+              gt`Run on`}
             {shortcutLabel ? ` · ${shortcutLabel}` : null}
           </>
         }
       >
-        {autoEnvironmentLabel ? (
+        {zmCloudRunOn?.chosen ? (
+          <ZmCloudRunIcon className="size-3 shrink-0" />
+        ) : autoEnvironmentLabel ? (
           <ScaleIcon className="size-3 shrink-0" aria-hidden="true" />
         ) : (
           <EnvironmentMachineIcon
@@ -214,6 +229,7 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
             </SelectItem>
           ) : null}
         </SelectGroup>
+        <ZmCloudRunSelectGroup run={zmCloudRunOn} />
       </SelectPopup>
     </Select>
   );

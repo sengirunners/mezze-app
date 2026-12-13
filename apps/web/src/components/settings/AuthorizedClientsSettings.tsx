@@ -139,6 +139,11 @@ function endpointRowClassName(isAvailable: boolean) {
   );
 }
 
+const PAIRING_LINK_HINT =
+  "A pairing link adds a new device. Share it once; it stops working after it's used or expires. Revoke it if you sent it by mistake.";
+const CLIENT_SESSION_HINT =
+  "A client is a browser or device signed in to this machine. Revoke it if you lost the device or don't recognise it.";
+
 type PairingLinkListRowProps = {
   pairingLink: ServerPairingLinkRecord;
   credential: string | undefined;
@@ -523,6 +528,8 @@ function ConnectedDurationTooltip({ lastConnectedAt }: { lastConnectedAt: string
 
 type ConnectedClientListRowProps = {
   clientSession: ServerClientSessionRecord;
+  /** Set on the first session that has a Revoke button, which the hint speaks to. */
+  showHint: boolean;
   revokingClientSessionId: string | null;
   onRevokeSession: (sessionId: ServerClientSessionRecord["sessionId"]) => void;
   canRevoke: boolean;
@@ -530,6 +537,7 @@ type ConnectedClientListRowProps = {
 
 const ConnectedClientListRow = memo(function ConnectedClientListRow({
   clientSession,
+  showHint,
   revokingClientSessionId,
   onRevokeSession,
   canRevoke,
@@ -586,6 +594,9 @@ const ConnectedClientListRow = memo(function ConnectedClientListRow({
             ) : null}
             <AccessScopeSummary scopes={clientSession.scopes} label={gt`Client scopes`} />
           </p>
+          {showHint ? (
+            <p className="text-2xs text-muted-foreground/70">{CLIENT_SESSION_HINT}</p>
+          ) : null}
         </div>
         <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto sm:justify-end">
           {!clientSession.current ? (
@@ -911,8 +922,14 @@ export const PairingClientsList = memo(function PairingClientsList({
   onRevokeClientSession,
   canRevoke,
 }: PairingClientsListProps) {
+  const firstRevocableSession = clientSessions.find((session) => !session.current);
   return (
     <>
+      {pairingLinks.length > 0 ? (
+        <div className={ITEM_ROW_CLASSNAME}>
+          <p className="text-2xs text-muted-foreground/70">{PAIRING_LINK_HINT}</p>
+        </div>
+      ) : null}
       {pairingLinks.map((pairingLink) => (
         <PairingLinkListRow
           key={pairingLink.id}
@@ -933,6 +950,7 @@ export const PairingClientsList = memo(function PairingClientsList({
         <ConnectedClientListRow
           key={clientSession.sessionId}
           clientSession={clientSession}
+          showHint={clientSession === firstRevocableSession}
           revokingClientSessionId={revokingClientSessionId}
           onRevokeSession={onRevokeClientSession}
           canRevoke={canRevoke}

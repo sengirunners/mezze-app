@@ -24,6 +24,7 @@ import { useOwnerWindow } from "~/lib/ownerWindow";
 import { isInSideChatPane } from "~/lib/sideChatPane";
 import { ComposerBanner } from "./ComposerBanner";
 import ChatMarkdown from "../ChatMarkdown";
+import { zmIssueCovers } from "~/zm/zmIssueCover";
 
 interface PendingUserInputPanelProps {
   pendingUserInputs: PendingUserInput[];
@@ -158,6 +159,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   };
 
   const selectOptionFromShortcut = useEffectEvent(handleOptionSelection);
+  const rootRef = useRef<HTMLDivElement>(null);
   const backgroundThread = use(BackgroundThreadContext);
   const shortcutOptionCount =
     activeQuestion && !responseDisabled && !isCollapsed && !backgroundThread
@@ -200,6 +202,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
         }
         digit = Number.parseInt(event.key, 10);
       }
+      if (zmIssueCovers(rootRef.current)) return;
       if (Number.isNaN(digit) || digit < 1 || digit > 9) return;
       const optionIndex = digit - 1;
       if (optionIndex >= activeQuestion.options.length) return;
@@ -230,6 +233,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
 
   return (
     <Collapsible
+      ref={rootRef}
       dir={promptDirection}
       open={!isCollapsed}
       data-pending-user-input-options={shortcutOptionCount > 0 ? shortcutOptionCount : undefined}

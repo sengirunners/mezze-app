@@ -46,6 +46,10 @@ import { APP_VERSION, HOSTED_APP_CHANNEL, HOSTED_APP_CHANNEL_LABEL } from "../..
 import { AboutVersionTitle } from "./AboutVersionTitle";
 import { CliCommandSettingsRow } from "./CliCommandSettingsRow";
 import { MobileAppSettingsRow } from "./MobileAppSettingsRow";
+import { ZmOpenAtLoginRow } from "../../zm/ZmOpenAtLoginRow";
+import { ZmRemoveWorktreeOnSettleRow } from "../../zm/ZmRemoveWorktreeOnSettleRow";
+import { ZmAboutSection } from "../../zm/ZmAboutSection";
+import { zmUpdaterBridge } from "../../zm/zmUpdater";
 import {
   canCheckForUpdate,
   getDesktopUpdateActionError,
@@ -489,6 +493,7 @@ function AboutVersionSection() {
         />
       ) : null}
       {hasDesktopBridge ? <CliCommandSettingsRow /> : null}
+      {hasDesktopBridge ? <ZmOpenAtLoginRow /> : null}
       {switchChannel === null ? null : (
         <UpdateTrackSwitchDialog channel={switchChannel} onClose={() => setSwitchChannel(null)} />
       )}
@@ -2286,6 +2291,7 @@ export function ThreadsSettingsPanel() {
               }
             />
           ) : null}
+          <ZmRemoveWorktreeOnSettleRow />
         </SettingsSection>
       ) : null}
 
@@ -2631,7 +2637,11 @@ export function AboutSettingsPanel() {
           />
         ) : null}
         {isElectron || HOSTED_APP_CHANNEL ? (
-          <AboutVersionSection />
+          zmUpdaterBridge() ? (
+            <ZmAboutSection />
+          ) : (
+            <AboutVersionSection />
+          )
         ) : (
           <>
             <SettingsRow
@@ -2661,23 +2671,25 @@ export function AboutSettingsPanel() {
       </SettingsSection>
 
       <SettingsSection id="legal" title={gt`Legal`}>
-        <SettingsRow
-          {...setting("privacy-policy")}
-          description={
-            telemetryOff === undefined
-              ? gt`How we handle your data, including the pseudonymous product usage data T3 Code collects.`
-              : gt`How we handle your data. ${{ telemetryOff }}`
-          }
-          control={
-            <Button
-              render={<a href={PRIVACY_POLICY_URL} target="_blank" rel="noreferrer noopener" />}
-              size="sm"
-              variant="outline"
-            >
-              <T>View policy</T>
-            </Button>
-          }
-        />
+        {PRIVACY_POLICY_URL ? (
+          <SettingsRow
+            {...setting("privacy-policy")}
+            description={
+              telemetryOff === undefined
+                ? gt`How we handle your data, including the pseudonymous product usage data T3 Code collects.`
+                : gt`How we handle your data. ${{ telemetryOff }}`
+            }
+            control={
+              <Button
+                render={<a href={PRIVACY_POLICY_URL} target="_blank" rel="noreferrer noopener" />}
+                size="sm"
+                variant="outline"
+              >
+                <T>View policy</T>
+              </Button>
+            }
+          />
+        ) : null}
         <SettingsRow
           {...setting("open-source-licenses")}
           description={gt`Notices for dependencies, assets, and optional tools used by T3 Code.`}

@@ -7,10 +7,12 @@ import type {
   UsageModelSelector,
   UsageResolution,
   UsageTokenTotals,
+  UsageTopSession,
 } from "@t3tools/contracts";
 
 import { EMPTY_TOTALS, type UsageRecord } from "@t3tools/provider-core/server/usage";
 import { lookupRate, priceUsageWithCacheSavings, type RateTable } from "./usagePricing.ts";
+import { ZmBucketCostShape, ZmTopSessions } from "../zm/usage/costShape.ts";
 
 // en-CA gives ISO-ordered parts in the requested zone; Date getters are host-local.
 function makeDayFormatter(timeZone: string): (timestampMs: number) => string | null {
@@ -53,6 +55,8 @@ const QUARTER_HOUR_MS = 15 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
 
 interface MutableBucket {
+  readonly sourcePath: string;
+  readonly zmShape: ZmBucketCostShape | null;
   totals: { -readonly [K in keyof UsageTokenTotals]: number };
   costUsd: number;
   cacheSavingsUsd: number;
@@ -230,6 +234,8 @@ export function preAggregateFileRecords(
         provider: record.provider,
         model: record.model,
         bucket: {
+          sourcePath: "",
+          zmShape: null,
           totals: { ...EMPTY_TOTALS },
           costUsd: 0,
           cacheSavingsUsd: 0,
@@ -281,7 +287,7 @@ function accumulateRecord(
   record: UsageRecord,
   rates: RateTable,
   priceOverrides?: RateTable,
-): void {
+) {
   const priced = priceUsageWithCacheSavings(rates, record, priceOverrides);
 
   const totals = bucket.totals;
@@ -318,10 +324,12 @@ function accumulateRecord(
       record.totals.outputTokens;
   }
   if (priced.costSource === "providerReported") bucket.providerReportedRecords += 1;
+  return priced;
 }
 
 export interface AggregateResult {
   readonly buckets: readonly UsageBucket[];
+  readonly topSessions: readonly UsageTopSession[];
   readonly duplicatesDropped: number;
   readonly outOfWindow: number;
 }
@@ -410,6 +418,7 @@ interface Contribution {
 export class UsageAggregator {
   readonly #buckets = new Map<string, MutableBucket>();
   readonly #seen = new Map<string, Contribution>();
+  readonly #zmTopSessions = new ZmTopSessions();
   readonly #toDay: (timestampMs: number) => string | null;
   readonly #hourlyWindow: { readonly sinceTimeMs: number; readonly untilTimeMs: number } | null;
   readonly #options: AggregateOptions;
@@ -536,7 +545,16 @@ export class UsageAggregator {
   }
 
   #accumulate(bucket: MutableBucket, record: UsageRecord): void {
-    accumulateRecord(bucket, record, this.#options.rates, this.#options.priceOverrides);
+    const priced = accumulateRecord(
+      bucket,
+      record,
+      this.#options.rates,
+      this.#options.priceOverrides,
+    );
+    if (bucket.zmShape !== null) {
+      bucket.zmShape.add(record, priced);
+      this.#zmTopSessions.add(bucket.sourcePath, record, priced.costUsd);
+    }
   }
 
   // Aliases use the target's rate. Only an unpriced target goes through the provider's own rate naming.
@@ -577,6 +595,8 @@ export class UsageAggregator {
     let bucket = this.#buckets.get(key);
     if (bucket === undefined) {
       bucket = {
+        sourcePath: source,
+        zmShape: ZmBucketCostShape.forProvider(provider as UsageRecord["provider"]),
         totals: { ...EMPTY_TOTALS },
         costUsd: 0,
         cacheSavingsUsd: 0,
@@ -639,6 +659,7 @@ export class UsageAggregator {
         unpricedRecords: bucket.unpricedRecords,
         unpricedTokens: bucket.unpricedTokens,
         sessions: bucket.sessions.size,
+        ...bucket.zmShape?.finish(),
       });
     }
     buckets.sort(
@@ -651,6 +672,7 @@ export class UsageAggregator {
 
     return {
       buckets,
+      topSessions: this.#zmTopSessions.finish(),
       duplicatesDropped: this.#duplicatesDropped,
       outOfWindow: this.#outOfWindow,
     };

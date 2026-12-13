@@ -137,6 +137,11 @@ import { isElementOfAnyWindow, useOwnerWindow } from "~/lib/ownerWindow";
 import { surfaceShortcutKey } from "~/lib/surfaceShortcutKey";
 import { textDirection } from "~/textDirection";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
+import {
+  ExtensionSurfaceIcon,
+  extensionSurfaceActions,
+  extensionSurfaceTitle,
+} from "~/zm/rightPanelExtensions";
 
 export interface RightPanelTabsHandle {
   closeSelectedTabs: () => boolean;
@@ -192,6 +197,7 @@ export interface RightPanelTabsProps {
   onAddSubagents?: (() => void) | undefined;
   /** Absent where side chats are not offered. */
   onAddSideChat?: (() => void) | undefined;
+  onAddExtension?: ((extensionId: string) => void) | undefined;
   browserAvailable: boolean;
   terminalAvailable: boolean;
   diffAvailable: boolean;
@@ -350,6 +356,7 @@ function SurfaceMenuItem(props: {
   available: boolean;
   disabledReason?: string;
   shortcut: string;
+  badge?: ReactNode;
   onPreload?: () => void;
   onClick: () => void;
   children: ReactNode;
@@ -364,6 +371,7 @@ function SurfaceMenuItem(props: {
       aria-keyshortcuts={props.shortcut}
     >
       {props.children}
+      {props.badge}
       <MenuShortcut>{props.shortcut}</MenuShortcut>
     </MenuItem>
   );
@@ -386,6 +394,7 @@ function RightPanelEmptyState(props: {
   onAddSubagents?: (() => void) | undefined;
   /** Absent where side chats are not offered. */
   onAddSideChat?: (() => void) | undefined;
+  onAddExtension?: ((extensionId: string) => void) | undefined;
   browserAvailable: boolean;
   terminalAvailable: boolean;
   diffAvailable: boolean;
@@ -402,6 +411,7 @@ function RightPanelEmptyState(props: {
   const [highlight, setHighlight] = useState(-1);
 
   const actions = [
+    ...extensionSurfaceActions(props.onAddExtension),
     {
       label: msg("Browser"),
       icon: Globe2,
@@ -605,6 +615,7 @@ function RightPanelEmptyState(props: {
                   >
                     {messages(action.label)}
                   </span>
+                  {"badge" in action ? action.badge : null}
                   <Kbd>{action.shortcut}</Kbd>
                 </button>
                 {action.label === "Browser" && props.browserProfiles.length > 1 ? (
@@ -696,6 +707,8 @@ function surfaceTitle(
       return surface.title;
     case "linked-thread":
       return linkedThreadTitle(surface, resolve(msg`Thread on ${{ label: surface.label }}`));
+    case "extension":
+      return extensionSurfaceTitle(surface);
     case "preview": {
       const snapshot = surface.resourceId ? sessions[surface.resourceId] : null;
       if (!snapshot || snapshot.navStatus._tag === "Idle") return resolve(msg("Browser"));
@@ -805,6 +818,8 @@ function SurfaceIcon({
       return <IssueSurfaceIcon surface={surface} environmentId={environmentId} />;
     case "thread":
       return <SideChatTabIcon environmentId={environmentId} threadId={surface.threadId} />;
+    case "extension":
+      return <ExtensionSurfaceIcon surface={surface} />;
     case "linked-thread":
       return <MessagesSquare className="size-3 shrink-0" />;
     case "workflow-run":
@@ -1371,6 +1386,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   };
 
   const addSurfaceActions = [
+    ...extensionSurfaceActions(props.onAddExtension),
     {
       label: msg("Browser"),
       icon: Globe2,
@@ -1907,6 +1923,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                           available={action.available}
                           disabledReason={action.disabledReason}
                           shortcut={action.shortcut}
+                          badge={"badge" in action ? action.badge : undefined}
                           {...("onPreload" in action ? { onPreload: action.onPreload } : {})}
                           onClick={action.onClick}
                         >
@@ -1995,6 +2012,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             onAddDevice={props.onAddDevice}
             onAddSubagents={props.onAddSubagents}
             onAddSideChat={props.onAddSideChat}
+            onAddExtension={props.onAddExtension}
             browserAvailable={props.browserAvailable}
             terminalAvailable={props.terminalAvailable}
             diffAvailable={props.diffAvailable}

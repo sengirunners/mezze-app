@@ -1,4 +1,4 @@
-import { BUILT_IN_THEMES } from "@t3tools/shared/themePalettes";
+import { BUILT_IN_THEMES, zmThemeListed } from "@t3tools/shared/themePalettes";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { MonitorIcon, MoonIcon, PaletteIcon, SunIcon } from "lucide-react";
 
@@ -65,7 +65,9 @@ export function useCommandPaletteThemeItems() {
     setTheme,
     setThemeHalf,
   } = useTheme();
-  const themeCards = useThemeCards();
+  const themeCards = useThemeCards().filter(
+    zmThemeListed([theme, themeHalves?.light, themeHalves?.dark]),
+  );
   const gt = useGT();
   const messages = useMessages();
 

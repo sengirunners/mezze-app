@@ -161,6 +161,9 @@ import { rightPanelHostRef, useRightPanelStore } from "../rightPanelStore";
 import { useDiffPanelStore } from "../diffPanelStore";
 import { repositoryFilePath } from "@t3tools/client-runtime/state/thread-repositories";
 import { useOpenIssueLink } from "../lib/openIssueLink";
+import { parseZmIssueHref } from "../zm/issueIds/rehypeZmIssueIds";
+import { ZmIssueIdLink } from "../zm/issueIds/ZmIssueIdLink";
+import { openMacKeyboardContextMenu } from "../zm/macKeyboardContextMenu";
 import {
   preloadIssueDetailPanel,
   preloadPullRequestDetailPanel,
@@ -462,6 +465,7 @@ const parseChatThreadLinkHref = (href: string, environmentId: EnvironmentId | nu
   ]);
 
 function markdownUrlTransform(href: string) {
+  if (parseZmIssueHref(href)) return href;
   if (parseAssistantCitationHref(href)) return href;
   if (parseComposerContextHref(href)) return href;
   if (parseThreadLinkHref(href)) return href;
@@ -1454,6 +1458,14 @@ const CHAT_MARKDOWN_COMPONENTS = {
       fileLinkChip,
       renderContextReference,
     } = use(ChatMarkdownRendererContext);
+    const zmIssueId = href ? parseZmIssueHref(href) : null;
+    if (zmIssueId) {
+      return (
+        <ZmIssueIdLink id={zmIssueId} threadRef={threadRef}>
+          {children}
+        </ZmIssueIdLink>
+      );
+    }
     const text = use(ChatMarkdownTextContext);
     const citation = href ? parseAssistantCitationHref(href) : null;
     const before = node?.position?.start.offset;
@@ -2396,6 +2408,7 @@ function ChatMarkdown({
         componentState.isStreaming && (!remounted || text !== textAtMount) ? "" : undefined
       }
       onCopy={handleCopy}
+      onKeyDown={openMacKeyboardContextMenu}
     >
       <ChatMarkdownRendererContext value={componentState}>
         {blocks.map((source, index) => (

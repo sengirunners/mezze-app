@@ -5,6 +5,7 @@ import Svg, { Circle, Defs, RadialGradient, Stop } from "react-native-svg";
 import { ScopedTheme, ScopedVariables } from "uniwind";
 
 import { mixThemePreviewBase, THEME_PREVIEW_RENDER_SPECS } from "@t3tools/shared/themePreview";
+import { zmThemeListed } from "@t3tools/shared/themePalettes";
 
 import { SymbolView } from "../../../../components/ui/AppSymbol";
 import { AppText as Text } from "../../../../components/ui/AppText";
@@ -347,7 +348,9 @@ export function ThemeAppearanceSection() {
         <SectionLabel>{gt`Themes`}</SectionLabel>
         <View className="flex-row flex-wrap gap-3">
           {MOBILE_THEME_OPTIONS.filter(
-            (theme) => theme.id !== "material-you" || systemColorsAvailable,
+            (theme) =>
+              (theme.id !== "material-you" || systemColorsAvailable) &&
+              zmThemeListed([themeIds.light, themeIds.dark])(theme),
           ).map((theme) => (
             <ThemeCard
               disabled={!isReady}

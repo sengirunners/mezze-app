@@ -8,5 +8,15 @@
   "ember-light",
   "ember-dark",
   "iris-light",
-  "iris-dark"
+  "iris-dark",
+  "commune-light",
+  "commune-dark",
+  "coop-light",
+  "coop-dark",
+  "chicago-light",
+  "chicago-dark",
+  "desert-light",
+  "desert-dark",
+  "presbyterian-light",
+  "presbyterian-dark"
 ]

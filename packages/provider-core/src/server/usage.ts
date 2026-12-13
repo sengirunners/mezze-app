@@ -11,6 +11,11 @@ import type * as Schema from "effect/Schema";
 
 export type UsageSpeed = "standard" | "fast" | "ultrafast";
 
+export type UsageAgentRole = "main" | "subagent";
+
+/** Keys of `UsageCacheWriteCauseCost`: the gap since the same agent's previous request. */
+export type UsageCacheWriteCause = "start" | "warm" | "idle5m" | "idle1h";
+
 export interface UsageRecord {
   readonly provider: UsageProviderKind;
   readonly timestampMs: number;
@@ -22,6 +27,9 @@ export interface UsageRecord {
   readonly cacheCreation1hTokens?: number;
   readonly reportedCostUsd: number | null;
   readonly speed: UsageSpeed;
+  /** Absent when unknown, such as records saved before the marker existed. */
+  readonly agentRole?: UsageAgentRole;
+  readonly cacheWriteCause?: UsageCacheWriteCause;
   /** Number of underlying model requests summed into a turn summary when > 1. */
   readonly modelCalls?: number;
   readonly unresolvedServiceTierTurnId?: string;

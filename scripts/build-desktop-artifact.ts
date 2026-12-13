@@ -43,6 +43,12 @@ import {
 import { loadRepoEnv } from "./lib/public-config.ts";
 import { selectDesktopRuntimeExternalDependencies } from "./lib/desktop-external-packages.ts";
 import { resolveCatalogDependencies } from "./lib/resolve-catalog.ts";
+import {
+  applyZ3DesktopBuild,
+  buildIdentity,
+  Z3_DESKTOP_ICON_ASSETS,
+} from "@t3tools/zm-brand/build";
+import { rebrandDesktopBundles } from "@t3tools/zm-brand/bundle";
 import { resolveTaggedSourceVersion } from "./lib/tagged-source-version.ts";
 
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
@@ -1265,8 +1271,19 @@ function normalizePasskeyRpDomain(value: string): string {
   return parsed.hostname;
 }
 
+export interface MacPasskeySigningOptions {
+  /** The bundle id the app is signed under; it must be the app id the provisioning profile is for. */
+  readonly appId?: string;
+  /**
+   * When false, a build with no passkey domain configured signs without the Associated Domains
+   * entitlement instead of failing. Z3 has no Clerk sign-in, so it has no passkey domain.
+   */
+  readonly requirePasskeyDomains?: boolean;
+}
+
 export function resolveMacPasskeySigningConfiguration(
   env: Readonly<Record<string, string | undefined>>,
+  options: MacPasskeySigningOptions = {},
 ): MacPasskeySigningConfiguration {
   const teamId = env.T3CODE_APPLE_TEAM_ID?.trim().toUpperCase() ?? "";
   if (!APPLE_TEAM_ID_PATTERN.test(teamId)) {
@@ -1279,9 +1296,12 @@ export function resolveMacPasskeySigningConfiguration(
   }
 
   const configuredRpDomains = env.T3CODE_CLERK_PASSKEY_RP_DOMAINS?.trim();
+  const requirePasskeyDomains = options.requirePasskeyDomains ?? true;
   let rpDomains: readonly string[];
   if (configuredRpDomains) {
     rpDomains = configuredRpDomains.split(",").map(normalizePasskeyRpDomain);
+  } else if (!requirePasskeyDomains && !env.T3CODE_CLERK_PUBLISHABLE_KEY?.trim()) {
+    rpDomains = [];
   } else {
     const publishableKey = env.T3CODE_CLERK_PUBLISHABLE_KEY?.trim();
     if (!publishableKey) {
@@ -1297,12 +1317,12 @@ export function resolveMacPasskeySigningConfiguration(
   }
 
   const uniqueRpDomains = [...new Set(rpDomains)];
-  if (uniqueRpDomains.length === 0) {
+  if (uniqueRpDomains.length === 0 && requirePasskeyDomains) {
     throw new MissingMacPasskeyRpDomainError();
   }
 
   return {
-    appId: DESKTOP_APP_ID,
+    appId: options.appId ?? DESKTOP_APP_ID,
     teamId,
     rpDomains: uniqueRpDomains,
     provisioningProfilePath,
@@ -1367,9 +1387,16 @@ export function renderMacPasskeyEntitlements(
   configuration: MacPasskeySigningConfiguration,
   webAuthn: MacWebAuthnEntitlements,
 ): string {
-  const associatedDomains = configuration.rpDomains
-    .map((domain) => `      <string>webcredentials:${escapeXml(domain)}</string>`)
-    .join("\n");
+  const associatedDomains =
+    configuration.rpDomains.length === 0
+      ? ""
+      : `
+    <key>com.apple.developer.associated-domains</key>
+    <array>
+${configuration.rpDomains
+  .map((domain) => `      <string>webcredentials:${escapeXml(domain)}</string>`)
+  .join("\n")}
+    </array>`;
   const keychainAccessGroups = webAuthn.touchIdKeychainAccessGroup
     ? `
     <key>keychain-access-groups</key>
@@ -1390,11 +1417,7 @@ export function renderMacPasskeyEntitlements(
     <key>com.apple.application-identifier</key>
     <string>${escapeXml(`${configuration.teamId}.${configuration.appId}`)}</string>
     <key>com.apple.developer.team-identifier</key>
-    <string>${escapeXml(configuration.teamId)}</string>
-    <key>com.apple.developer.associated-domains</key>
-    <array>
-${associatedDomains}
-    </array>${keychainAccessGroups}${browserPasskeys}
+    <string>${escapeXml(configuration.teamId)}</string>${associatedDomains}${keychainAccessGroups}${browserPasskeys}
     <key>com.apple.security.cs.allow-jit</key>
     <true/>
     <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
@@ -3891,7 +3914,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
 
   const appVersion =
     options.version ?? resolveTaggedSourceVersion(repoRoot, serverPackageJson.version);
-  const iconAssets = resolveDesktopBuildIconAssets(appVersion);
+  const iconAssets = Z3_DESKTOP_ICON_ASSETS;
   const commitHash = yield* resolveGitCommitHash(repoRoot);
   const mkdir = options.keepStage ? fs.makeTempDirectory : fs.makeTempDirectoryScoped;
   const stageRoot = yield* mkdir({
@@ -3984,6 +4007,10 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
   const webAssetBrand = resolveDesktopWebAssetBrand(appVersion);
   yield* applyWebBrandAssets(webAssetBrand, "apps/server/dist/client");
   yield* Effect.log(`[desktop-artifact] Applied ${webAssetBrand} web client branding.`);
+  const z3Rebranded = yield* Effect.sync(() => rebrandDesktopBundles(repoRoot));
+  yield* Effect.log(
+    `[desktop-artifact] Z3 text in ${z3Rebranded.length} desktop and server bundles.`,
+  );
   yield* validateBundledClientAssets(path.dirname(bundledClientEntry));
 
   yield* fs.makeDirectory(path.join(stageAppDir, "apps/desktop"), { recursive: true });
@@ -4064,7 +4091,15 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
   const configuredMacPasskeySigning =
     options.platform === "mac" && options.signed
       ? yield* Effect.try({
-          try: () => resolveMacPasskeySigningConfiguration(loadRepoEnv({ repoRoot })),
+          // Z3: signed under the app id the brand gives the bundle (applyZ3DesktopBuild), which
+          // the provisioning profile is made for, not T3's; Z3 has no passkey domain.
+          try: () => {
+            const env = loadRepoEnv({ repoRoot });
+            return resolveMacPasskeySigningConfiguration(env, {
+              appId: buildIdentity(env).appId,
+              requirePasskeyDomains: false,
+            });
+          },
           catch: MacPasskeySigningConfigurationResolutionError.fromCause,
         })
       : undefined;
@@ -4155,6 +4190,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     },
   };
 
+  applyZ3DesktopBuild(stagePackageJson);
   const stagePackageJsonString = yield* encodeJsonString(stagePackageJson);
   yield* fs.writeFileString(path.join(stageAppDir, "package.json"), `${stagePackageJsonString}\n`);
   const stageWorkspaceConfig = createStageWorkspaceConfig({

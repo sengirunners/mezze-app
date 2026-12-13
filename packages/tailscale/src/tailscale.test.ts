@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as PlatformError from "effect/PlatformError";
 import * as Scope from "effect/Scope";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
@@ -23,6 +24,11 @@ import {
   readTailscaleStatus,
   TailscaleCommandExitError,
 } from "./tailscale.ts";
+
+import { makeTailscalePeerChecker, tailscaleStatusSnapshot } from "./peerRoutes.ts";
+
+const confirmTailscalePeers = (hosts: ReadonlyArray<string>) =>
+  makeTailscalePeerChecker().pipe(Effect.flatMap((check) => check(hosts)));
 
 const encoder = new TextEncoder();
 
@@ -266,7 +272,10 @@ describe("tailscale", () => {
         running: null,
         magicDnsName: "desktop.tail.ts.net",
         tailnetIpv4Addresses: ["100.100.100.100"],
+        tailnetIpv6Addresses: ["fd7a:115c:a1e0::1"],
         httpsServeEnabled: null,
+        peerIpv4Addresses: [],
+        peers: [],
       });
     }),
   );
@@ -307,6 +316,238 @@ describe("tailscale", () => {
       assertCarriesNoSecret(error, "tskey-auth-secret-token-value");
     });
   });
+
+  it.effect("runs the Tailscale app's own CLI on macOS when tailscale is not on PATH", () =>
+    Effect.gen(function* () {
+      const appCli = "/Applications/Tailscale.app/Contents/MacOS/Tailscale";
+      for (const [platform, failure, expected] of [
+        ["darwin", "NotFound", ["tailscale", appCli]],
+        ["darwin", "PermissionDenied", ["tailscale"]],
+        ["linux", "NotFound", ["tailscale"]],
+      ] as const) {
+        const spawned: Array<string> = [];
+        const status = yield* readTailscaleStatus.pipe(
+          Effect.map((read) => read.magicDnsName),
+          Effect.orElseSucceed(() => null),
+          Effect.provideService(HostProcess.Platform, platform),
+          Effect.provide(
+            layerSpawner(
+              ChildProcessSpawner.make((command) => {
+                const executable = (command as unknown as { readonly command: string }).command;
+                spawned.push(executable);
+                return executable === "tailscale"
+                  ? Effect.fail(
+                      PlatformError.systemError({
+                        _tag: failure,
+                        module: "ChildProcess",
+                        method: "spawn",
+                      }),
+                    )
+                  : Effect.succeed(mockHandle({ stdout: tailscaleStatusJson }));
+              }),
+            ),
+          ),
+        );
+        assert.deepEqual(spawned, [...expected], `${platform} ${failure}`);
+        assert.equal(status, expected.length === 2 ? "desktop.tail.ts.net" : null);
+      }
+    }),
+  );
+
+  it.effect("confirms the winning peer route on Linux and macOS, reading status once", () =>
+    Effect.gen(function* () {
+      const host = "100.64.0.105";
+      const self = "100.64.0.1";
+      const peer = { Self: { TailscaleIPs: [self] }, Peer: { key: { TailscaleIPs: [host] } } };
+      for (const platform of ["linux", "darwin"] as const) {
+        for (const [backend, routeDevice, interfaceAddress, expected] of [
+          ["Running", "tailscale0", self, true],
+          ["Running", "wg0", "100.96.0.1", false],
+          ["Stopped", "tailscale0", self, false],
+          ["NeedsLogin", "tailscale0", self, false],
+          ["Running", "tailscale0", "192.168.0.1", false],
+        ] as const) {
+          let statusReads = 0;
+          const device =
+            platform === "darwin" && routeDevice === "tailscale0" ? "utun7" : routeDevice;
+          const confirmed = yield* confirmTailscalePeers([host, "100.64.0.10", host]).pipe(
+            Effect.provideService(HostProcess.Platform, platform),
+            Effect.provide(
+              layerMockSpawner((command, args) => {
+                if (command === "tailscale") {
+                  statusReads++;
+                  return { stdout: JSON.stringify({ BackendState: backend, ...peer }) };
+                }
+                if (command === "/sbin/route") {
+                  assert.deepEqual(args, ["-n", "get", "-inet", host]);
+                  return { stdout: `   route to: ${host}\n  interface: ${device}\n` };
+                }
+                if (command === "/sbin/ifconfig") {
+                  assert.deepEqual(args, [device]);
+                  return {
+                    stdout: `${device}: flags=8051<UP,POINTOPOINT,RUNNING>\n\tinet ${interfaceAddress} --> ${interfaceAddress} netmask 0xffffffff\n`,
+                  };
+                }
+                assert.equal(command, "ip");
+                if (args[1] === "route") {
+                  assert.deepEqual(args, ["-j", "route", "get", host]);
+                  return { stdout: JSON.stringify([{ dev: device }]) };
+                }
+                assert.deepEqual(args, ["-j", "address", "show", "dev", device]);
+                return { stdout: JSON.stringify([{ addr_info: [{ local: interfaceAddress }] }]) };
+              }),
+            ),
+          );
+          assert.deepEqual([...confirmed], expected ? [[host, host]] : []);
+          assert.equal(statusReads, 1);
+        }
+      }
+      for (const stdout of ["not json", JSON.stringify({ BackendState: "Running", Peer: {} })]) {
+        assert.deepEqual(
+          [
+            ...(yield* confirmTailscalePeers([host]).pipe(
+              Effect.provide(layerMockSpawner(() => ({ stdout }))),
+            )),
+          ],
+          [],
+        );
+      }
+      const status = JSON.stringify({ BackendState: "Running", ...peer });
+      assert.deepEqual(
+        [
+          ...(yield* confirmTailscalePeers([host]).pipe(
+            Effect.provide(layerMockSpawner(() => ({ stdout: status }))),
+            Effect.provideService(HostProcess.Platform, "win32"),
+          )),
+        ],
+        [],
+      );
+      let statusReads = 0;
+      let usesTailnet = true;
+      const counting = layerMockSpawner((command, args) => {
+        if (command === "tailscale") {
+          statusReads++;
+          return { stdout: status };
+        }
+        if (args[1] === "route")
+          return { stdout: JSON.stringify([{ dev: usesTailnet ? "tailscale0" : "wg0" }]) };
+        return {
+          stdout: JSON.stringify([{ addr_info: [{ local: usesTailnet ? self : "100.96.0.1" }] }]),
+        };
+      });
+      const check = yield* makeTailscalePeerChecker().pipe(Effect.provide(counting));
+      assert.deepEqual([...(yield* check([host]))], [[host, host]]);
+      usesTailnet = false;
+      assert.deepEqual([...(yield* check([host]))], []);
+      assert.equal(statusReads, 1);
+      // Checkers over one snapshot read status once until it expires, and still check each route.
+      const snapshot = yield* tailscaleStatusSnapshot("5 seconds").pipe(Effect.provide(counting));
+      const checkOnce = makeTailscalePeerChecker(snapshot).pipe(
+        Effect.flatMap((fresh) => fresh([host])),
+        Effect.map((confirmed) => [...confirmed]),
+        Effect.provide(counting),
+      );
+      assert.deepEqual(yield* checkOnce, []);
+      usesTailnet = true;
+      assert.deepEqual(yield* checkOnce, [[host, host]]);
+      assert.equal(statusReads, 2);
+      yield* TestClock.adjust("5 seconds");
+      yield* checkOnce;
+      assert.equal(statusReads, 3);
+      for (const failure of [{ code: 1 }, { stdout: "unparseable route" }, { stdout: "[]" }]) {
+        assert.deepEqual(
+          [
+            ...(yield* confirmTailscalePeers([host]).pipe(
+              Effect.provide(
+                layerMockSpawner((command) =>
+                  command === "tailscale" ? { stdout: status } : failure,
+                ),
+              ),
+            )),
+          ],
+          [],
+        );
+      }
+      const timedOut = yield* confirmTailscalePeers([host]).pipe(
+        Effect.provide(layerSpawner(ChildProcessSpawner.make(() => Effect.never))),
+        Effect.forkChild,
+      );
+      yield* TestClock.adjust("3500 millis");
+      assert.deepEqual([...(yield* Fiber.join(timedOut))], []);
+      const routeTimeout = yield* confirmTailscalePeers([host]).pipe(
+        Effect.provide(
+          layerSpawner(
+            ChildProcessSpawner.make((command) =>
+              command._tag === "StandardCommand" && command.command === "tailscale"
+                ? Effect.succeed(mockHandle({ stdout: status }))
+                : Effect.never,
+            ),
+          ),
+        ),
+        Effect.forkChild,
+      );
+      yield* TestClock.adjust("3500 millis");
+      assert.deepEqual([...(yield* Fiber.join(routeTimeout))], []);
+    }),
+  );
+
+  it.effect(
+    "maps a peer's MagicDNS name to its Tailscale IPv4, and confirms fd7a peers by route",
+    () =>
+      Effect.gen(function* () {
+        const name = "box.tail.ts.net";
+        const peerV4 = "100.64.0.105";
+        const peerV6 = "fd7a:115c:a1e0::5534:786a";
+        const status = JSON.stringify({
+          BackendState: "Running",
+          Self: { TailscaleIPs: ["100.64.0.1", "fd7a:115c:a1e0::1"] },
+          Peer: { key: { DNSName: "Box.tail.ts.net.", TailscaleIPs: [peerV4, peerV6] } },
+        });
+        for (const [routeDevice, hosts, expected] of [
+          [
+            "utun7",
+            [name, `${name}.`],
+            [
+              [name, peerV4],
+              [`${name}.`, peerV4],
+            ],
+          ],
+          ["en0", [name], []],
+          ["utun7", ["other.tail.ts.net"], []],
+          ["utun7", [`[${peerV6}]`, "[fd7a:115c:a1e0::99]"], [[`[${peerV6}]`, `[${peerV6}]`]]],
+          ["en0", [`[${peerV6}]`], []],
+        ] as const) {
+          const routed: Array<string> = [];
+          const confirmed = yield* confirmTailscalePeers(hosts).pipe(
+            Effect.provideService(HostProcess.Platform, "darwin"),
+            Effect.provide(
+              layerMockSpawner((command, args) => {
+                if (command === "tailscale") return { stdout: status };
+                if (command === "/sbin/route") {
+                  routed.push(args.join(" "));
+                  return { stdout: `  interface: ${routeDevice}\n` };
+                }
+                return {
+                  stdout:
+                    args[0] === "utun7"
+                      ? "utun7: flags=8051\n\tinet 100.64.0.1 --> 100.64.0.1\n\tinet6 fd7a:115c:a1e0::1%utun7 prefixlen 48\n"
+                      : "en0: flags=8863\n\tinet 192.168.1.20 netmask 0xffffff00\n",
+                };
+              }),
+            ),
+          );
+          assert.deepEqual(
+            [...confirmed],
+            expected.map((entry) => [...entry]),
+          );
+          // A name is checked at the address it maps to; nothing resolves it.
+          if (hosts[0] === name) {
+            assert.isNotEmpty(routed);
+            for (const route of routed) assert.equal(route, `-n get -inet ${peerV4}`);
+          }
+        }
+      }),
+  );
 
   // regression: #35510 - without the https capability `tailscale serve` prints an
   // enablement notice, writes no Serve config, and still exits 0.

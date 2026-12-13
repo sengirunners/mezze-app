@@ -73,6 +73,8 @@ import {
   isSameSchedule,
   nextScheduledRunAt,
 } from "./Schedule.ts";
+import { didWork, lateAgainst, offlineRetryAt } from "../zm/automations/offline.ts";
+import { isManualOnly } from "../zm/automations/automationFile.ts";
 import {
   redactHeaders,
   redactQuery,
@@ -92,6 +94,7 @@ import { describeFailedWebhookFilter, findFailedWebhookFilter } from "./webhookF
 import { constantTimeEquals, verifyWebhookSignature } from "./webhookVerification.ts";
 import { withLocalTracing } from "@t3tools/shared/relayTracing";
 import { routineSpan } from "@t3tools/shared/observability";
+import * as ZmScheduledTaskHooks from "../zm/automations/ScheduledTaskHooks.ts";
 
 export const WEBHOOK_ROUTE_PREFIX = "/api/hooks";
 
@@ -537,6 +540,7 @@ export const layer = Layer.effect(
     const scheduler = yield* Scheduler.Scheduler;
     const readWebhookOrigin = yield* ScheduledTaskWebhookOrigin;
     const managedPolicy = yield* ManagedPolicy.ManagedPolicy;
+    const zmHooks = yield* ZmScheduledTaskHooks.current;
     const processRunner = yield* Effect.serviceOption(ProcessRunner.ProcessRunner);
     // A folder that is not a Git repository, Scratch included, cannot hold a worktree.
     // Checked at fire time too: rows saved before this fallback, or whose folder has
@@ -1025,11 +1029,13 @@ export const layer = Layer.effect(
     // or after its runAt is spent, so it is removed; its thread stays. A paused task always
     // has a NULL next_run_at, so that alone proves nothing.
     const recordRunOutcome = Effect.fn("ScheduledTaskService.recordRunOutcome")(function* (
-      taskId: ScheduledTaskId,
+      task: ScheduledTask,
+      trigger: "scheduled" | "manual" | "webhook",
       startedAtIso: string,
       threadId: ThreadId,
       messageId: MessageId,
     ) {
+      const taskId = task.id;
       const finished = sql`
         UPDATE scheduled_tasks
         SET pending_outcome_thread_id = NULL, pending_outcome_message_id = NULL
@@ -1061,9 +1067,14 @@ export const layer = Layer.effect(
         `;
       if (run.status === "completed") {
         const cleared = yield* clearHeldWarning();
+        // zm automations (ZM-SEAMS.md): a `manual: true` task is never spent, even when off.
+        if (isManualOnly(task)) {
+          if (cleared.length > 0) yield* notifyChanged;
+          return yield* finished;
+        }
         const removed = yield* sql`
           DELETE FROM scheduled_tasks
-          WHERE task_id = ${taskId} AND last_run_at = ${startedAtIso}
+          WHERE task_id = ${task.id} AND last_run_at = ${startedAtIso}
             AND last_run_status = 'succeeded' AND next_run_at IS NULL
             AND json_extract(schedule_json, '$.type') = 'once'
             AND julianday(last_run_at) >= julianday(json_extract(schedule_json, '$.runAt'))
@@ -1095,27 +1106,44 @@ export const layer = Layer.effect(
       }
       const error =
         latestRootProviderFailure(run, turnItems)?.message ?? UNSUCCESSFUL_RUN_ERRORS[run.status];
-      const updated = yield* sql`
-        UPDATE scheduled_tasks
-        SET last_run_status = 'failed', last_run_error = ${error}
-        WHERE task_id = ${taskId} AND last_run_at = ${startedAtIso}
-          AND (last_run_status = 'succeeded'
-            OR (last_run_status = 'failed' AND last_run_error = ${HELD_OCCURRENCE_ERROR}))
-        RETURNING task_id
-      `;
+      // A run that already did work is not repeated, whatever cut it off.
+      const retryable = !didWork(run.id, turnItems);
+      const now = yield* localNow;
+      const origin = yield* readWebhookOrigin;
+      const updated = yield* sql.withTransaction(
+        Effect.gen(function* () {
+          const [row] = yield* getRows(task.id);
+          if (row === undefined || row.created_at !== task.createdAt) return [];
+          const current = yield* decodeRow(row, origin);
+          const retryAt =
+            retryable && isSameSchedule(current.schedule, task.schedule)
+              ? offlineRetryAt({ task: current, trigger, dueAt: task.nextRunAt, error, now })
+              : null;
+          return yield* sql`
+          UPDATE scheduled_tasks
+          SET last_run_status = 'failed', last_run_error = ${error},
+              next_run_at = ${retryAt ?? current.nextRunAt}
+          WHERE task_id = ${task.id} AND last_run_at = ${startedAtIso}
+            AND (last_run_status = 'succeeded'
+              OR (last_run_status = 'failed' AND last_run_error = ${HELD_OCCURRENCE_ERROR}))
+          RETURNING task_id
+        `;
+        }),
+      );
       if (updated.length > 0) yield* notifyChanged;
       yield* finished;
     });
 
     const watchRunOutcome = (
-      taskId: ScheduledTaskId,
+      task: ScheduledTask,
+      trigger: "scheduled" | "manual" | "webhook",
       startedAtIso: string,
       threadId: ThreadId,
       messageId: MessageId,
     ) =>
-      recordRunOutcome(taskId, startedAtIso, threadId, messageId).pipe(
+      recordRunOutcome(task, trigger, startedAtIso, threadId, messageId).pipe(
         Effect.catchCause((cause) =>
-          Effect.logWarning("Could not record scheduled run outcome", { taskId, cause }),
+          Effect.logWarning("Could not record scheduled run outcome", { taskId: task.id, cause }),
         ),
         Effect.forkIn(serviceScope),
         Effect.asVoid,
@@ -1288,6 +1316,15 @@ export const layer = Layer.effect(
           if (reason !== null) return yield* new WebhookDeliverySkipped({ reason });
         }
 
+        // zm automations (ZM-SEAMS.md): skip while the last run is still going.
+        const zmSkip = yield* zmHooks.beforeRun(active, trigger);
+        if (zmSkip !== null) {
+          if (webhook !== undefined) return yield* new WebhookDeliverySkipped({ reason: zmSkip });
+          if (trigger !== "scheduled") return yield* taskError(zmSkip, { taskId: task.id });
+          yield* rescheduleMissedRun(active, startedAt);
+          return { task: active, threadId: null, dispatchFailed: false };
+        }
+
         if (webhook === undefined) yield* markRunning(active.id, startedAtIso);
         else
           yield* sql
@@ -1312,7 +1349,8 @@ export const layer = Layer.effect(
             : `${active.id}:webhook:${webhook.deliveryId}`;
         const commandId = CommandId.make(`scheduled-task:${fireKey}`);
         const messageId = MessageId.make(`scheduled-task-message:${fireKey}`);
-        const prompt = webhook?.prompt ?? active.prompt;
+        // zm automations (ZM-SEAMS.md): an agent task's file adds its skills and done conditions.
+        const prompt = yield* zmHooks.prompt(active, webhook?.prompt ?? active.prompt);
         const threadMode = scheduledTaskThreadMode(active);
 
         // A bound thread can move to another project (No project to a project) while
@@ -1352,44 +1390,66 @@ export const layer = Layer.effect(
               }),
             );
 
+        // zm automations (ZM-SEAMS.md): a reporting task records the post instead of launching.
+        const zmReported = yield* zmHooks.report({
+          task: active,
+          trigger,
+          startedAtIso,
+          webhookDeliveryId: webhook?.deliveryId,
+        });
+        // zm automations (ZM-SEAMS.md): a session key continues the thread an earlier event started.
+        const zmSession =
+          zmReported === null
+            ? yield* zmHooks.session({
+                task: active,
+                trigger,
+                webhookDeliveryId: webhook?.deliveryId,
+              })
+            : null;
+        const zmBoundThreadId = zmSession?.threadId ?? active.threadId;
         // Capture defects and interrupts too so dispatch failures still reach markCompleted.
         const result =
-          active.threadId === null
-            ? yield* Effect.exit(
-                resolveWorkspaceStrategy(active.projectId, active.workspaceStrategy).pipe(
-                  Effect.flatMap((workspaceStrategy) =>
-                    threadLaunch.launch({
-                      commandId,
-                      projectId: active.projectId,
-                      title: active.title,
-                      titleRenamed: true,
-                      modelSelection: active.modelSelection,
-                      runtimeMode: active.runtimeMode,
-                      interactionMode: active.interactionMode,
-                      workspaceStrategy,
-                      initialMessage: {
-                        messageId,
-                        scheduledTaskId: active.id,
-                        text: prompt,
-                        attachments: [],
-                      },
-                      createdBy: active.createdBy,
-                      creationSource: active.creationSource,
-                    }),
+          zmReported !== null
+            ? zmReported
+            : zmBoundThreadId === null
+              ? yield* Effect.exit(
+                  // zm automations (ZM-SEAMS.md): `target: zm:<machine>` launches through that machine's zm instance.
+                  Effect.flatMap(zmHooks.modelSelection(active), (modelSelection) =>
+                    resolveWorkspaceStrategy(active.projectId, active.workspaceStrategy).pipe(
+                      Effect.flatMap((workspaceStrategy) =>
+                        threadLaunch.launch({
+                          commandId,
+                          projectId: active.projectId,
+                          title: active.title,
+                          titleRenamed: true,
+                          modelSelection,
+                          runtimeMode: active.runtimeMode,
+                          interactionMode: active.interactionMode,
+                          workspaceStrategy,
+                          initialMessage: {
+                            messageId,
+                            scheduledTaskId: active.id,
+                            text: prompt,
+                            attachments: [],
+                          },
+                          createdBy: active.createdBy,
+                          creationSource: active.creationSource,
+                        }),
+                      ),
+                      Effect.map((launched) => launched.threadId),
+                      Effect.tap((threadId) =>
+                        threadMode === "new_thread" ? Effect.void : bindThread(active, threadId),
+                      ),
+                    ),
                   ),
-                  Effect.map((launched) => launched.threadId),
-                  Effect.tap((threadId) =>
-                    threadMode === "new_thread" ? Effect.void : bindThread(active, threadId),
+                )
+              : yield* Effect.exit(
+                  // The stored selection only seeds fresh threads. A bound run
+                  // follows the thread's current provider, so it passes none.
+                  sendBound(ThreadId.make(zmBoundThreadId), active.projectId, 2).pipe(
+                    Effect.as(ThreadId.make(zmBoundThreadId)),
                   ),
-                ),
-              )
-            : yield* Effect.exit(
-                // The stored selection only seeds fresh threads. A bound run
-                // follows the thread's current provider, so it passes none.
-                sendBound(ThreadId.make(active.threadId), active.projectId, 2).pipe(
-                  Effect.as(ThreadId.make(active.threadId)),
-                ),
-              );
+                );
 
         const runSucceeded = result._tag === "Success";
         if (webhook !== undefined && runSucceeded) yield* Ref.set(webhook.dispatched, true);
@@ -1415,7 +1475,16 @@ export const layer = Layer.effect(
             lastRunAt: startedAtIso,
             nextRunAt: movedOff
               ? null
-              : nextRunAfterRun({ ...scheduleSource, lastRunAt: startedAtIso }, completedAt),
+              : ((isSameSchedule(scheduleSource.schedule, active.schedule)
+                  ? offlineRetryAt({
+                      task: scheduleSource,
+                      trigger,
+                      dueAt: active.nextRunAt,
+                      error: lastRunError,
+                      now: completedAt,
+                    })
+                  : null) ??
+                nextRunAfterRun({ ...scheduleSource, lastRunAt: startedAtIso }, completedAt)),
             lastRunStatus,
             lastRunError,
             runCount: scheduleSource.runCount + 1,
@@ -1464,9 +1533,18 @@ export const layer = Layer.effect(
                   ),
             ),
           );
+        yield* zmHooks.afterRun({
+          task: active,
+          trigger,
+          startedAtIso,
+          messageId,
+          threadId,
+          error: lastRunError,
+          sessionKey: zmSession?.key,
+        });
         if (written) yield* notifyChanged;
         if (written && threadId !== null) {
-          yield* watchRunOutcome(active.id, startedAtIso, threadId, messageId);
+          yield* watchRunOutcome(active, trigger, startedAtIso, threadId, messageId);
         }
         // The stored row can belong to a replacement, so report this dispatch separately.
         return { task: recorded, threadId, dispatchFailed: !runSucceeded };
@@ -1570,16 +1648,43 @@ export const layer = Layer.effect(
           Effect.mapError((cause) => taskError("Could not list schedule tasks.", { cause })),
         );
         const due = tasks.flatMap((task) =>
-          task.nextRunAt === null ? [] : [{ task, dueAt: DateTime.makeUnsafe(task.nextRunAt) }],
+          task.nextRunAt === null
+            ? []
+            : [
+                {
+                  task,
+                  dueAt: DateTime.makeUnsafe(task.nextRunAt),
+                  lateFrom: lateAgainst(task.schedule, DateTime.makeUnsafe(task.nextRunAt), now),
+                },
+              ],
+        );
+        // zm automations (ZM-SEAMS.md): a file's `catch-up` window replaces the 10-minute grace.
+        const zmMissed = new Map(
+          yield* Effect.forEach(due, ({ task, lateFrom }) =>
+            lateFrom === null
+              ? Effect.succeed([task.id, false] as const)
+              : Effect.map(
+                  zmHooks.isMissedRun(task, lateFrom, now),
+                  (missed) => [task.id, missed] as const,
+                ),
+          ),
         );
         yield* Effect.forEach(
           due,
-          ({ task, dueAt }) =>
+          ({ task, dueAt, lateFrom }) =>
             Effect.suspend(() => {
-              // A missed slot does not skip a later one the server is back in time for.
-              const slot = isMissedFixedTimeRun(task.schedule, dueAt, now)
-                ? currentFixedTimeSlot(task.schedule, now)
-                : dueAt;
+              let slot: DateTime.DateTime | null = dueAt;
+              if (
+                lateFrom !== null &&
+                (zmMissed.get(task.id) ?? isMissedFixedTimeRun(task.schedule, lateFrom, now))
+              ) {
+                // A missed slot does not skip a later one the server is back in time for.
+                const later = currentFixedTimeSlot(task.schedule, now);
+                slot =
+                  later !== null && DateTime.toEpochMillis(later) > DateTime.toEpochMillis(lateFrom)
+                    ? later
+                    : null;
+              }
               return slot === null
                 ? rescheduleMissedRun(
                     task,
@@ -1710,11 +1815,25 @@ export const layer = Layer.effect(
         Effect.forEach(
           rows,
           (row) =>
-            watchRunOutcome(
-              row.task_id,
-              row.last_run_at,
-              row.pending_outcome_thread_id,
-              row.pending_outcome_message_id,
+            findTask(row.task_id).pipe(
+              Effect.flatMap((task) =>
+                task === null
+                  ? Effect.void
+                  : // zm: the run's due time did not survive the restart, so no offline retry follows.
+                    watchRunOutcome(
+                      task,
+                      "manual",
+                      row.last_run_at,
+                      row.pending_outcome_thread_id,
+                      row.pending_outcome_message_id,
+                    ),
+              ),
+              Effect.catch((cause) =>
+                Effect.logWarning("Could not resume a scheduled run outcome watch", {
+                  taskId: row.task_id,
+                  cause,
+                }),
+              ),
             ),
           { discard: true },
         ),
@@ -1900,6 +2019,11 @@ export const layer = Layer.effect(
         isSameSchedule(existingTask.schedule, schedule);
       if (!scheduleUnchanged)
         yield* requireFutureOnce({ enabled: input.enabled, schedule }, now, id);
+      // zm automations (ZM-SEAMS.md): a zoned schedule re-saved for a DST change keeps its true slot.
+      const zmNextRunAt =
+        existingTask === null || scheduleUnchanged || !input.enabled
+          ? null
+          : yield* zmHooks.nextRunAt(existingTask, schedule, now);
       const gateScript =
         input.gateScript === undefined ? existingTask?.gateScript : input.gateScript;
       const task: ScheduledTask = {
@@ -1921,7 +2045,7 @@ export const layer = Layer.effect(
         updatedAt: iso(now),
         nextRunAt: scheduleUnchanged
           ? existingTask.nextRunAt
-          : nextRunAt({ enabled: input.enabled, schedule }, now),
+          : (zmNextRunAt ?? nextRunAt({ enabled: input.enabled, schedule }, now)),
         lastRunAt: existingTask?.lastRunAt ?? null,
         lastRunStatus: existingTask?.lastRunStatus ?? "never",
         lastRunError: existingTask?.lastRunError ?? null,
@@ -2663,7 +2787,11 @@ export const layer = Layer.effect(
             });
           });
 
-          const failedFilter = findFailedWebhookFilter(schedule.filters ?? [], request);
+          // zm automations (ZM-SEAMS.md): the file's scope decides a `{{scope.repos}}` filter.
+          const failedFilter = findFailedWebhookFilter(
+            yield* zmHooks.webhookFilters(task, schedule.filters ?? [], request),
+            request,
+          );
           if (failedFilter !== null) {
             if (yield* takeFilteredLogSlot(task.id, DateTime.toEpochMillis(now))) {
               yield* log("filtered", {

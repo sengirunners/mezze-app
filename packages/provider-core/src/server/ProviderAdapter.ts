@@ -591,6 +591,8 @@ export interface ProviderAdapterV2EnsureThreadInput {
   readonly providerSessionId?: ProviderSessionId;
   readonly existingProviderThread?: OrchestrationV2ProviderThread;
   readonly forceNewNativeThread?: boolean;
+  /** The run's scheduled task, so adapters can mark sessions it starts (Z3 automations). */
+  readonly scheduledTaskId?: ProviderAdapterV2TurnMessage["scheduledTaskId"];
 }
 
 export interface ProviderAdapterV2TurnInput {
@@ -854,6 +856,7 @@ export interface ProviderAdapterV2SessionRuntime {
     readonly threadId?: ThreadId;
     readonly modelSelection?: ModelSelection;
     readonly runtimePolicy?: ProviderAdapterV2RuntimePolicy;
+    readonly scheduledTaskId?: ProviderAdapterV2TurnMessage["scheduledTaskId"];
     /** The native session is the only copy of the thread's imported history: fail when it is gone. */
     readonly importedNativeSession?: boolean;
     /** The run this load is for, when it continues a run a server restart cut off. */

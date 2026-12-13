@@ -13,8 +13,10 @@ import {
   type PeerLinkName,
   type PeerLinkSummary,
 } from "@t3tools/contracts";
+import { makeTailscalePeerChecker, tailscaleStatusSnapshot } from "@t3tools/tailscale";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Cause from "effect/Cause";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
@@ -37,7 +39,11 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiClient from "effect/http-api/HttpApiClient";
-import { isLocalLoopbackHost, isTailnetHost } from "@t3tools/shared/hostClassification";
+import {
+  isLocalLoopbackHost,
+  isTailnetHost,
+  isSharedAddressSpaceHost,
+} from "@t3tools/shared/hostClassification";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
@@ -84,6 +90,8 @@ export interface ResolvedPeerLink {
   /** The first address that answered as this peer. */
   readonly url: string;
   readonly token: string;
+  /** Rechecks the route immediately before each request that carries credentials. */
+  readonly validateRoute: Effect.Effect<void, PeerLinkError>;
   /** What the peer said it can do when it answered. */
   readonly capabilities: ExecutionEnvironmentCapabilities;
 }
@@ -170,36 +178,14 @@ const failStorage = (cause: unknown) =>
     ),
   );
 
-/**
- * The base URL a peer is reached at, normalised to its origin. The pairing
- * code and then the link's token travel to it, so plain http is accepted only
- * where the network already encrypts: this machine, or a Tailscale address.
- */
-const peerOrigin = (url: string) => {
-  const parsed = URL.parse(url);
-  if (parsed === null || (parsed.protocol !== "https:" && parsed.protocol !== "http:")) {
-    return Effect.fail(
-      new PeerLinkError({
-        reason: "unreachable",
-        // Never the address as given: it may hold a username, password or query.
-        message: "That address is not an http or https address.",
-      }),
-    );
-  }
-  if (
-    parsed.protocol === "http:" &&
-    !isLocalLoopbackHost(parsed.hostname) &&
-    !isTailnetHost(parsed.hostname)
-  ) {
-    return Effect.fail(
-      new PeerLinkError({
-        reason: "unreachable",
-        message: `${parsed.origin} is plain http, which would send the link's credentials unencrypted. Use its https address, or its Tailscale address.`,
-      }),
-    );
-  }
-  return Effect.succeed(parsed.origin);
-};
+/** Plain http to these is accepted only once this machine's Tailscale confirms the peer. */
+const isTailscaleCandidate = (host: string) =>
+  isSharedAddressSpaceHost(host) || isTailnetHost(host);
+
+export const TailnetPeer = Context.Reference<typeof makeTailscalePeerChecker>(
+  "t3/peer/PeerLinks/TailnetPeer",
+  { defaultValue: () => makeTailscalePeerChecker },
+);
 
 /** The system error under a failed connection, such as ECONNREFUSED or ENOTFOUND. */
 const connectionCode = (cause: unknown) =>
@@ -244,6 +230,81 @@ const linkLimitsHold = (peer: { readonly capabilities: ExecutionEnvironmentCapab
   peer.capabilities.mcpModeLimitHeader === true && peer.capabilities.linkFence === true;
 
 const make = Effect.gen(function* () {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  /**
+   * The origin the pairing code and token go to. Plain http only to this machine
+   * or a peer this machine's Tailscale confirms; a MagicDNS name is reached at the
+   * address Tailscale's status gives it, so no DNS answer can redirect credentials.
+   */
+  const peerOrigin = Effect.fn("PeerLinks.peerOrigin")(function* (
+    url: string,
+    confirmed: ReadonlyMap<string, string>,
+  ) {
+    const parsed = URL.parse(url);
+    if (parsed === null || (parsed.protocol !== "https:" && parsed.protocol !== "http:")) {
+      return yield* new PeerLinkError({
+        reason: "unreachable",
+        // Never the address as given: it may hold a username, password or query.
+        message: "That address is not an http or https address.",
+      });
+    }
+    if (parsed.protocol === "http:" && !isLocalLoopbackHost(parsed.hostname)) {
+      if (isTailscaleCandidate(parsed.hostname)) {
+        const address = confirmed.get(parsed.hostname);
+        if (address !== undefined) {
+          parsed.hostname = address;
+          return parsed.origin;
+        }
+        return yield* new PeerLinkError({
+          reason: "unreachable",
+          message: `${parsed.origin} is plain http and this machine's Tailscale does not confirm a peer route to it; use the machine's https address.`,
+        });
+      }
+      return yield* new PeerLinkError({
+        reason: "unreachable",
+        message: `${parsed.origin} is plain http, which would send the link's credentials unencrypted. Use its https address.`,
+      });
+    }
+    return parsed.origin;
+  });
+
+  const confirmedPeers = Effect.fn("PeerLinks.confirmedPeers")(function* (
+    urls: ReadonlyArray<string>,
+    check: Effect.Success<ReturnType<typeof makeTailscalePeerChecker>>,
+  ) {
+    const hosts = [
+      ...new Set(
+        urls.flatMap((url) => {
+          const parsed = URL.parse(url);
+          return parsed?.protocol === "http:" && isTailscaleCandidate(parsed.hostname)
+            ? [parsed.hostname]
+            : [];
+        }),
+      ),
+    ];
+    if (hosts.length === 0) return new Map<string, string>();
+    return yield* check(hosts).pipe(
+      Effect.orElseSucceed(() => new Map<string, string>()),
+      Effect.catchDefect(() => Effect.succeed(new Map<string, string>())),
+    );
+  });
+
+  // Calls share a few seconds of `tailscale status`; each request still rechecks its route.
+  const tailnetStatus = yield* tailscaleStatusSnapshot("5 seconds");
+  const newRouteChecker = Effect.fn("PeerLinks.newRouteChecker")(function* () {
+    const makeChecker = yield* TailnetPeer;
+    return yield* makeChecker(tailnetStatus).pipe(
+      Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+    );
+  });
+  const validateRoute = Effect.fn("PeerLinks.validateRoute")(function* (
+    url: string,
+    check: Effect.Success<ReturnType<typeof makeTailscalePeerChecker>>,
+  ) {
+    const confirmed = yield* confirmedPeers([url], check);
+    yield* peerOrigin(url, confirmed);
+  });
+
   const sql = yield* SqlClient.SqlClient;
   const secrets = yield* ServerSecretStore.ServerSecretStore;
   const random = yield* SecureRandom.SecureRandom;
@@ -349,10 +410,16 @@ const make = Effect.gen(function* () {
 
   /** Signs in to the peer's `/mcp` with a pairing code: register, decide, exchange. */
   const signIn = Effect.fn("PeerLinks.signIn")(
-    function* (origin: string, input: PeerLinkCreateInput, clientName: string) {
+    function* (
+      origin: string,
+      input: PeerLinkCreateInput,
+      clientName: string,
+      validate: Effect.Effect<void, PeerLinkError>,
+    ) {
       const client = yield* clientFor(origin);
       // Only the peer's own refusals are rejections. A dropped connection or
       // an answer this version cannot read is classified below.
+      yield* validate;
       const registered = yield* client.mcpOAuth
         .register({
           payload: {
@@ -378,6 +445,7 @@ const make = Effect.gen(function* () {
       );
       const state = Base64Url.encode(yield* random.randomBytes(16));
       const resource = `${origin}/mcp`;
+      yield* validate;
       const decided = yield* client.mcpOAuth
         .decision({
           headers: {},
@@ -418,6 +486,7 @@ const make = Effect.gen(function* () {
             "The peer did not approve the link. Check the pairing code and try again.",
         });
       }
+      yield* validate;
       return yield* client.mcpOAuth
         .token({
           payload: {
@@ -475,12 +544,14 @@ const make = Effect.gen(function* () {
     urls: ReadonlyArray<string>,
     environmentId: EnvironmentId,
     name: string,
+    check: Effect.Success<ReturnType<typeof makeTailscalePeerChecker>>,
   ) {
+    const confirmed = yield* confirmedPeers(urls, check);
     const checked = yield* Effect.forEach(
       urls,
       (url) =>
         Effect.gen(function* () {
-          const origin = yield* peerOrigin(url);
+          const origin = yield* peerOrigin(url, confirmed);
           // Loopback is this machine, where anything may answer as the one picked.
           if (isOwnLoopback(new URL(origin).hostname)) {
             return yield* new PeerLinkError({
@@ -521,8 +592,12 @@ const make = Effect.gen(function* () {
   });
 
   /** The peer at `url`, with every address checked for credentials first. */
-  const answeringAt = Effect.fn("PeerLinks.answeringAt")(function* (urls: ReadonlyArray<string>) {
-    const origins = yield* Effect.forEach(urls, peerOrigin);
+  const answeringAt = Effect.fn("PeerLinks.answeringAt")(function* (
+    urls: ReadonlyArray<string>,
+    check: Effect.Success<ReturnType<typeof makeTailscalePeerChecker>>,
+  ) {
+    const confirmed = yield* confirmedPeers(urls, check);
+    const origins = yield* Effect.forEach(urls, (url) => peerOrigin(url, confirmed));
     const primary = origins[0]!;
     return { primary, peer: yield* probe(primary), origins };
   });
@@ -535,15 +610,17 @@ const make = Effect.gen(function* () {
       return yield* new PeerLinkError({ reason: "disabled", message: disabled });
     }
     const urls = [input.url, ...(input.alternateUrls ?? [])];
+    const check = yield* newRouteChecker();
     // The user picked a machine: link through the addresses that answer as
     // it, so one that now answers as another never receives the pairing code.
     const { primary, peer, origins } =
       input.expectedEnvironmentId === undefined
-        ? yield* answeringAt(urls)
+        ? yield* answeringAt(urls, check)
         : yield* answeringAs(
             urls,
             input.expectedEnvironmentId,
             input.expectedLabel ?? input.expectedEnvironmentId,
+            check,
           );
     const row = yield* readRow(peer.environmentId);
     const stored = Option.isSome(row) ? yield* toLink(row.value) : undefined;
@@ -554,15 +631,20 @@ const make = Effect.gen(function* () {
     if (keepLinked && current !== undefined) return { link: current, alreadyLinked: true };
     // Anything can answer as a linked machine, so an address alone renews its
     // link only where the link already reaches it, and never moves it.
-    if (
-      input.expectedEnvironmentId === undefined &&
-      current !== undefined &&
-      !current.urls.includes(primary)
-    ) {
-      return yield* new PeerLinkError({
-        reason: "pairing_rejected",
-        message: `${primary} answers as ${current.label}, which is already linked at another address. If ${current.label} moved, forget that link first.`,
-      });
+    if (input.expectedEnvironmentId === undefined && current !== undefined) {
+      // A link stored by name is reached at its Tailscale IP, which `primary` now is.
+      const reached = yield* Effect.forEach(current.urls, (stored) =>
+        confirmedPeers([stored], check).pipe(
+          Effect.flatMap((confirmed) => peerOrigin(stored, confirmed)),
+          Effect.orElseSucceed(() => stored),
+        ),
+      );
+      if (!current.urls.includes(primary) && !reached.includes(primary)) {
+        return yield* new PeerLinkError({
+          reason: "pairing_rejected",
+          message: `${primary} answers as ${current.label}, which is already linked at another address. If ${current.label} moved, forget that link first.`,
+        });
+      }
     }
     const self = yield* environment.getDescriptor;
     if (peer.environmentId === self.environmentId) {
@@ -577,7 +659,12 @@ const make = Effect.gen(function* () {
         message: `${peer.label} runs a T3 Code version that cannot keep a linked agent's limits. Update it, then link again.`,
       });
     }
-    const issued = yield* signIn(primary, input, `${LINK_CLIENT_NAME_PREFIX}${self.label}`);
+    const issued = yield* signIn(
+      primary,
+      input,
+      `${LINK_CLIENT_NAME_PREFIX}${self.label}`,
+      validateRoute(primary, check),
+    );
     const now = yield* DateTime.now;
     const linked: PeerLink = {
       environmentId: peer.environmentId,
@@ -799,14 +886,21 @@ const make = Effect.gen(function* () {
       // The token goes only to an address that still answers as this peer,
       // so one that now answers as another machine never receives it. The
       // addresses race, so a silent one never delays one that answers.
+      const check = yield* newRouteChecker();
+      const confirmed = yield* confirmedPeers(link.urls, check);
       const answered =
         link.urls.length === 0
           ? Option.none()
           : yield* Effect.raceAll(
-              link.urls.map((url) =>
-                answersAs(url, environmentId).pipe(
-                  Effect.flatMap(Effect.fromOption),
-                  Effect.map((peer) => ({ url, peer })),
+              link.urls.map((candidate) =>
+                // The checked origin, not the stored address: a name is reached at its Tailscale IP.
+                peerOrigin(candidate, confirmed).pipe(
+                  Effect.flatMap((url) =>
+                    answersAs(url, environmentId).pipe(
+                      Effect.flatMap(Effect.fromOption),
+                      Effect.map((peer) => ({ url, peer })),
+                    ),
+                  ),
                 ),
               ),
             ).pipe(Effect.option);
@@ -829,6 +923,7 @@ const make = Effect.gen(function* () {
         link: yield* withLabel(link, peer.label),
         url,
         token: new TextDecoder().decode(stored.value),
+        validateRoute: validateRoute(url, check),
         capabilities: peer.capabilities,
       };
     },

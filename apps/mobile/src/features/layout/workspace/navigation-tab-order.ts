@@ -1,6 +1,8 @@
 import { msg, type Msg } from "gt-react-native";
 
-export const NAVIGATION_TAB_ORDER = ["threads", "pullRequests", "issues", "usage"] as const;
+import { Z3_TAB_LABELS, Z3_TAB_ORDER } from "../../../zm/zmTabs";
+
+export const NAVIGATION_TAB_ORDER = Z3_TAB_ORDER;
 /** Built, but left out of the tab bar while workflows are a soft launch on web. */
 type UnlistedTab = "workflows";
 export type NavigationTab = (typeof NAVIGATION_TAB_ORDER)[number] | UnlistedTab;
@@ -47,6 +49,7 @@ export const NAVIGATION_TAB_LABELS: Readonly<Record<NavigationTab, string | Msg>
   issues: msg({ context: "navigation tab, issues from an issue tracker" })`Issues`,
   workflows: msg({ context: "navigation tab, durable workflow runs" })`Workflows`,
   usage: msg({ context: "navigation tab, provider usage limits" })`Usage`,
+  ...Z3_TAB_LABELS,
 };
 
 function isNavigationTab(value: unknown): value is NavigationTab {

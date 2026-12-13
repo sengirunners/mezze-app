@@ -107,6 +107,7 @@ import {
   restartCancelledBackgroundWorkNote,
   stoppedDelegatedTasksNote,
 } from "./RestartBackgroundNote.ts";
+import { withHandoffHint } from "../zm/handoff/threadHandoff.ts";
 
 export class ProviderTurnStartError extends Schema.TaggedError<ProviderTurnStartError>()(
   "ProviderTurnStartError",
@@ -1796,18 +1797,21 @@ export const layer: Layer.Layer<
                 { subagentRunIds: stoppedRunIds },
               )).subagents,
             });
-      const restartNote = [
-        !compactionMessageIds().has(run.userMessageId) &&
-        previousTurnInterruptedOnFailure({ run, runs: projection.runs, providerTurns })
-          ? SERVER_FAILURE_INTERRUPT_NOTE
-          : "",
-        restartCancelledWork.length === 0
-          ? ""
-          : restartCancelledBackgroundWorkNote(restartCancelledWork),
-        stoppedTasks.length === 0 ? "" : stoppedDelegatedTasksNote(stoppedTasks),
-      ]
-        .filter((part) => part !== "")
-        .join("\n\n");
+      const restartNote = withHandoffHint(
+        [
+          !compactionMessageIds().has(run.userMessageId) &&
+          previousTurnInterruptedOnFailure({ run, runs: projection.runs, providerTurns })
+            ? SERVER_FAILURE_INTERRUPT_NOTE
+            : "",
+          restartCancelledWork.length === 0
+            ? ""
+            : restartCancelledBackgroundWorkNote(restartCancelledWork),
+          stoppedTasks.length === 0 ? "" : stoppedDelegatedTasksNote(stoppedTasks),
+        ]
+          .filter((part) => part !== "")
+          .join("\n\n"),
+        { projection, providerThread, run, messageText: providerMessage.text },
+      );
       const tokenCap = yield* handoffTokenCapConfig.pipe(
         Effect.orElseSucceed(() => DEFAULT_HANDOFF_TOKEN_CAP),
       );
@@ -2327,6 +2331,7 @@ export const layer: Layer.Layer<
                 : { ...providerThread, forkedFrom: null },
               // The failed fork may have left the adapter's session half-switched.
               ...(nativeForkFailed ? { forceNewNativeThread: true } : {}),
+              scheduledTaskId: message?.scheduledTaskId,
             }),
           );
           if (loaded === undefined) return undefined;
@@ -2412,6 +2417,7 @@ export const layer: Layer.Layer<
               runtimePolicy: resolvedRuntimePolicy,
               providerSessionId,
               existingProviderThread: providerThread,
+              scheduledTaskId: message?.scheduledTaskId,
             }),
           );
         }
@@ -2544,6 +2550,7 @@ export const layer: Layer.Layer<
                 threadId: projection.thread.id,
                 modelSelection: run.modelSelection,
                 runtimePolicy: resolvedRuntimePolicy,
+                scheduledTaskId: message?.scheduledTaskId,
                 importedNativeSession,
                 ...(run.restartContinuationOfRunId === undefined
                   ? {}
@@ -2673,6 +2680,7 @@ export const layer: Layer.Layer<
             ...(opensFreshSession && resumed._tag === "Failure"
               ? {}
               : { forceNewNativeThread: true }),
+            scheduledTaskId: message?.scheduledTaskId,
           }),
         );
         if (replacement === undefined) return undefined;

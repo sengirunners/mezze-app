@@ -273,6 +273,9 @@ import {
 } from "./CommandPaletteThreadItems";
 import { useCommandPaletteSettingsItems } from "./CommandPaletteSettingsItems";
 import { useCommandPaletteThemeItems } from "./CommandPaletteThemeItems";
+import { useZmSkinUnlockItem } from "../zm/skinUnlock";
+import { useZmPaletteItems } from "../zm/importSessions";
+import { zmIssuePaletteFocus } from "../zm/zmIssueCover";
 import {
   PORT_FORWARD_GROUP_PREFIX,
   useCommandPalettePortForwardItem,
@@ -431,6 +434,8 @@ function CommandPaletteDialog(props: {
         if (restoreWorkspaceFocusFromPalette()) return false;
         const returnFocus = getCommandPaletteReturnFocus();
         if (returnFocus === false) return false;
+        const zmIssueFocus = zmIssuePaletteFocus(returnFocus);
+        if (zmIssueFocus !== undefined) return zmIssueFocus;
         const composer = composerHandleRef?.current;
         // Behind the Settings modal the composer is inert and cannot take focus.
         if (!composer || document.querySelector("[data-app-modal]")) return returnFocus;
@@ -628,6 +633,8 @@ function OpenCommandPaletteDialog(props: {
     useQuietThreadProjection(activeThreadRefForSubagents)?.projection ?? null;
   const activeDescendantSubagentShells = useDescendantSubagentShells(activeThreadRefForSubagents);
   const { changeThemeItem, changeAppearanceItem, themeEditorItem } = useCommandPaletteThemeItems();
+  const zmSkinUnlockItem = useZmSkinUnlockItem(deferredQuery);
+  const zmPaletteItems = useZmPaletteItems();
   const portForwardItem = useCommandPalettePortForwardItem({
     activeThread: activeThread ?? null,
     query: deferredQuery,
@@ -1945,6 +1952,8 @@ function OpenCommandPaletteDialog(props: {
   actionItems.push(changeAppearanceItem);
 
   actionItems.push(themeEditorItem);
+  if (zmSkinUnlockItem) actionItems.push(zmSkinUnlockItem);
+  actionItems.push(...zmPaletteItems);
 
   if (environments.some((environment) => environment.serverConfig !== null)) {
     actionItems.push({

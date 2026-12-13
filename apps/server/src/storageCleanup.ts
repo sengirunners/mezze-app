@@ -73,6 +73,9 @@ import {
 } from "./vcs/worktreeRemoval.ts";
 import * as TaskFolders from "./workspace/TaskFolders.ts";
 import { withWorkspaceLease } from "./workspace/workspaceLease.ts";
+import { zmHiddenEditsAwaitSettle, zmWorktreeHiddenEditsReason } from "./zm/worktreeHiddenEdits.ts";
+import { zmWorktreeTeardownReason } from "./zm/worktreeTeardown.ts";
+import { zmWorktreeThreadSettled } from "./zm/worktreeThreadSettled.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import { isNetworkPath, isWslSharePath } from "@t3tools/shared/path";
@@ -344,6 +347,14 @@ export class StorageCleanup extends Context.Service<
     readonly latestReport: Effect.Effect<StorageCleanupReport | null>;
     readonly reports: Stream.Stream<StorageCleanupReport | null>;
     readonly drain: Effect.Effect<void>;
+    /** Whether cleanup's own local-changes rule keeps this worktree; `files` is what git status lists. */
+    readonly zmLocalChanges: (
+      cwd: string,
+      projectId: ProjectId,
+    ) => Effect.Effect<
+      { readonly files: number } | null,
+      GitCommandError | PlatformError | ServerSettingsError
+    >;
   }
 >()("t3/storageCleanup") {}
 
@@ -1029,6 +1040,8 @@ const make = Effect.gen(function* () {
     nestedCheckouts: ReadonlySet<string> = new Set(),
     /** Reuse the streamed index listing when submodule inspection follows. */
     gitlinks?: Gitlink[],
+    zmAfterSettle = false,
+    zmFiles?: { count: number },
   ) {
     const status = yield* git.execute({
       operation: "StorageCleanup.localChanges",
@@ -1054,11 +1067,15 @@ const make = Effect.gen(function* () {
       count++;
       if (/^[RC]|^.[RC]/.test(record)) i++;
     }
+    if (zmFiles) zmFiles.count = count;
     if (count > 0) return `has uncommitted changes (${count} ${count === 1 ? "file" : "files"})`;
-    const hidden = yield* hiddenTrackedChange(
-      cwd,
-      rules.worktreeKeepWhen === "tracked-changes" ? undefined : gitlinks,
-    );
+    const hidden = zmAfterSettle
+      ? null
+      : ((yield* zmWorktreeHiddenEditsReason(git, cwd)) ??
+        (yield* hiddenTrackedChange(
+          cwd,
+          rules.worktreeKeepWhen === "tracked-changes" ? undefined : gitlinks,
+        )));
     if (hidden !== null) return hidden;
     if (rules.worktreeKeepWhen !== "any-local-files") return null;
     const file = yield* Effect.scoped(
@@ -1647,6 +1664,12 @@ const make = Effect.gen(function* () {
         threadTitle: thread.title,
         bytes: null,
         files: null,
+        threadSettled: zmWorktreeThreadSettled({
+          deleted,
+          archivedAt: thread.archivedAt,
+          settlementChain,
+          idle: group.every((member) => storageCleanupThreadIdle(member, now, serverSettings)),
+        }),
       };
       const keep = (reason: string) => {
         if (deleted && settings.worktreeOnDelete) kept.push(worktreePath);
@@ -2204,10 +2227,25 @@ const make = Effect.gen(function* () {
         if (taskFolder !== null)
           return yield* removeTaskFolder(taskFolder, head.commitSha, mergedHead);
         // A full status walks the whole checkout, so only a removable worktree pays for it.
-        const changes = yield* localChangesReason(worktreePath, settings);
+        const changes = yield* localChangesReason(
+          worktreePath,
+          settings,
+          undefined,
+          undefined,
+          zmHiddenEditsAwaitSettle(
+            serverSettings,
+            snapshot.projects.find((entry) => entry.id === thread.projectId),
+          ),
+        );
         if (changes !== null) return keep(changes);
         const blocked = yield* blockedSinceCheck();
         if (blocked !== null) return keep(blocked);
+        const teardown = yield* zmWorktreeTeardownReason({
+          threadId: thread.id,
+          projectId: thread.projectId,
+          worktreePath,
+        });
+        if (teardown !== null) return keep(teardown);
         // Inspect before the lease; provider startup must not wait for directory traversal.
         const inspection = yield* measureWorktree(worktreePath, true);
         if (inspection.reason !== null) return keep(inspection.reason);
@@ -2690,6 +2728,16 @@ const make = Effect.gen(function* () {
     latestReport: SubscriptionRef.get(reportRef),
     reports: SubscriptionRef.changes(reportRef),
     drain: worker.drain,
+    zmLocalChanges: Effect.fn("StorageCleanup.zmLocalChanges")(function* (
+      cwd: string,
+      projectId: ProjectId,
+    ) {
+      const files = { count: 0 };
+      const rules = resolveWorktreeCleanup(yield* settingsService.getSettings, projectId);
+      return (yield* localChangesReason(cwd, rules, undefined, undefined, false, files)) === null
+        ? null
+        : { files: files.count };
+    }),
   });
 });
 

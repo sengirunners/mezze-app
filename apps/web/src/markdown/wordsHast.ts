@@ -21,6 +21,7 @@ import {
   sanitizeChatHast,
 } from "@t3tools/shared/markdownHast";
 
+import { linkZmIssueIds } from "../zm/issueIds/rehypeZmIssueIds";
 import { rehypeChipPunctuation } from "../components/chat/markdownChipPunctuation";
 import { rehypeHeadingIds } from "../components/chat/markdownFragments";
 import { rehypeTextDirection } from "../components/chat/markdownTextDirection";
@@ -1489,6 +1490,7 @@ export function wordsHast(text: string, options: WordsHastOptions): Root {
   if (extensions.preview) return flattenPreview(hast, extensions.preview);
   addHeadingIds(hast);
   addTextDirection(hast as never);
+  if (!extensions.inert) linkZmIssueIds(hast);
   groupChipPunctuation(hast as never);
   return hast;
 }

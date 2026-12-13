@@ -33,6 +33,8 @@ import { getConfiguredPreviewUrls } from "../preview/previewEmptyStateLogic";
 import { pullRequestPanelContext } from "../pullRequest/pullRequestDetail.logic";
 import { PullRequestDetailGhost } from "../pullRequest/PullRequestGhosts";
 import { PullRequestsUnavailableState } from "../pullRequest/PullRequestsUnavailableState";
+import { ExtensionSurfaceContent } from "~/zm/rightPanelExtensions";
+import { SkinPanelFrame } from "~/zm/skinStage/SkinBanner";
 import {
   loadIssueDetailPanel,
   loadPullRequestDetailPanel,
@@ -259,9 +261,20 @@ export function RightPanelSurfaceContent(props: {
       );
     case "pull-requests":
       return (
-        <Suspense fallback={null}>
-          <ThreadPullRequestsPanel threadRef={threadRef} />
-        </Suspense>
+        <SkinPanelFrame panel="pull-requests">
+          <Suspense fallback={null}>
+            <ThreadPullRequestsPanel threadRef={threadRef} />
+          </Suspense>
+        </SkinPanelFrame>
+      );
+    case "extension":
+      return (
+        <ExtensionSurfaceContent
+          surface={surface}
+          threadRef={threadRef}
+          environmentId={props.environmentId}
+          visible={visible}
+        />
       );
     case "subagents":
       return <ThreadSubagentsPanel key={scopedThreadKey(threadRef)} threadRef={threadRef} />;

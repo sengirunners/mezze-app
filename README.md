@@ -1,123 +1,128 @@
-<p align="center">
-  <a href="https://t3.codes">
-    <img src="./assets/prod/t3-black-web-icon-192x192.png" width="80" height="80" alt="T3 Code logo" />
-  </a>
-</p>
+# Mezze app
 
-<h1 align="center">T3 Code</h1>
+The Mezze app is a desktop, web and phone app for running coding agents. It is a fork of
+[T3 Code](https://github.com/pingdotgg/t3code) and is not affiliated with or endorsed by T3 Tools Inc.
+Upstream's MIT licence and copyright line are kept; see [NOTICE](./NOTICE) for what is ours and what
+is upstream's.
 
-<p align="center">The open-source control plane for coding agents.</p>
+It is one client of [Mezze](https://github.com/sengirunners/mezze), the agent and team layer on
+[Potluck](https://potluck.sh). Mezze's command is `zm`: it keeps a machine's
+agent sessions, work items, mail and decisions behind a local daemon. This app shows them and lets you
+answer. It is not the only possible client; anything that speaks Mezze's protocol can be one.
 
-<p align="center">
-  <a href="https://t3.codes/download"><strong>Download</strong></a> ·
-  <a href="https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824">iOS</a> ·
-  <a href="https://play.google.com/store/apps/details?id=com.t3tools.t3code">Android</a> ·
-  <a href="https://app.t3.codes">Web</a> ·
-  <a href="./docs/README.md">Docs</a> ·
-  <a href="https://discord.gg/jn4EGJjrvv">Discord</a>
-</p>
+Status: **v0, build from source.** There are no signed builds, installers or app-store listings yet,
+and the app is not on any package manager. Interfaces and settings may change in any release.
 
-<p align="center">
-  <a href="https://t3.codes">
-    <img src="./.github/readme/hero.webp" width="100%" alt="T3 Code on desktop with a finished Claude thread, next to the phone app asking to approve a command from Codex" />
-  </a>
-</p>
+## What it does
 
-T3 Code runs the coding agents on your machine and gives them one fast interface. Start a thread at your desk, then approve the next step from your phone.
+- **Coding agents.** Run Claude Code, Codex, Cursor, OpenCode and other coding-agent CLIs
+  from one interface, in the web, desktop and phone clients.
+- **With `zm` installed, it adds Mezze's side of the work:** work items, decisions (the asks
+  agents raise for a person), team chat, automations and usage, all read from the `zm` daemon on the
+  same machine.
+- **With no `zm` installed, it still starts and works** as a plain coding-agent app. The Mezze
+  screens have nothing to show, and the app's background checks for asks and push notifications stay
+  quiet instead of logging an error each time.
 
-It works with Claude Code, Codex, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code, fx, and any [ACP](./docs/user/providers-acp.md) agent. If an agent is set up on your computer, T3 Code can control it.
+## Send work to a cloud computer
 
-## What you get
+You can send work to Claude cloud or Codex cloud if your account has access.
+Check your provider’s terms and usage limits before sending a task.
 
-- **Your subscriptions.** T3 Code does not resell tokens. It drives the agents you are already signed in to.
-- **Every agent in one place.** Change models in the middle of a thread. Let Claude hand a task to Codex.
-- **Desktop, web, and phone.** One server, and every client shows the same threads. There are apps for iOS and Android.
-- **Remote ready.** Run agents on any machine. Connect over your local network, Tailscale, or [T3 Connect](./docs/user/remote-access.md).
-- **Git built in.** Each thread can work in its own worktree. Review the diff, then commit, push, and open a pull request with one button.
-- **Fast.** Performance is a feature here. We measure it, and we treat a dropped frame as a bug.
-- **Open.** Source code is MIT licensed. If you don't like something, fork it under your own branding (see [Trademarks and forks](#trademarks-and-forks)).
+1. **Do the one-time setup.** For Claude, connect GitHub to your Claude account (claude.ai/connect-github)
+   and let Claude Code trust the project's folder by running `claude` there once. For Codex, make a
+   Codex cloud environment for the repository at chatgpt.com/codex.
+2. **Add an environment** under Automations > Cloud environments, picking it by name or typing its id.
+3. **Send the task.** Pick the environment under Run on in a new thread, or write `target: cloud:<name>`
+   in an automation file. A status line follows the run: Claude shows its session link and its pull
+   request; Codex shows Ready or Failed, the size of the change and a way to read the diff.
 
-## Install
+Claude's replies are read on claude.ai (the app shows the status line, not the conversation), and
+Codex cloud takes no follow-up message from the app. [The guide](./docs/user/run-on-claude-cloud.md)
+has the steps and what each refusal means.
 
-### Desktop app
+## What is switched off from upstream
 
-[Download T3 Code](https://t3.codes/download) for macOS, Windows, or Linux. You can also use a package manager:
+T3 Code connects to services T3 Tools hosts. This app does not use them:
 
-| Platform       | Command                                                              |
-| -------------- | -------------------------------------------------------------------- |
-| macOS          | `brew install --cask t3-code`                                        |
-| Windows        | `winget install T3Tools.T3Code` or `scoop install extras/t3code`     |
-| Arch Linux     | `yay -S t3code-bin`                                                  |
-| Nix            | `nix profile add github:NixOS/nixpkgs/nixos-unstable#t3code`         |
-| Debian, Ubuntu | `.deb` from [Releases](https://github.com/pingdotgg/t3code/releases) |
+- T3 Connect (T3's relay for reaching your machine) and the T3 account sign-in.
+- The T3 Chat pages.
+- T3's analytics and its update feed.
 
-If you haven't added the Extras bucket, run `scoop bucket add extras` before installing with Scoop.
+To reach the app from your phone or another computer, use your local network or
+[Tailscale](https://tailscale.com). The brand layer in `packages/zm-brand` does this: `hosted.ts` hides T3 Connect, the account sign-in and
+the Chat pages by dropping their configuration, and the desktop, server and build files there turn off
+analytics and the update feed.
 
-### Command line
+## Run it from source
 
-This installs the `t3` command. Run `t3` to start the server and open the web app.
+You need git and [Vite+](https://viteplus.dev/guide/) (`vp`), which provides the Node.js version this
+repository pins (`engines` in `package.json`). `zm` is optional.
 
-```bash
-curl -fsSL https://t3.codes/install.sh | sh
+```sh
+curl -fsSL https://vite.plus | bash       # installs vp; once
+git clone https://github.com/sengirunners/mezze-app
+cd mezze-app
+vp i
+vp run dev:desktop --home-dir ~/mezze-dev
 ```
 
-On Windows, in PowerShell:
+`vp run dev` starts the server and web client alone; open the pairing URL it prints in your browser (the
+bare address does not sign a new browser in). Read the real ports from its `[dev-runner]` line. A first
+start also builds a small native process monitor if Rust is installed; without Rust it starts with a
+warning and no process telemetry. `--home-dir` keeps the app's state in a folder of your choosing;
+without it, a plain clone keeps development state in `~/.t3/dev`.
 
-```powershell
-irm https://t3.codes/install.ps1 | iex
+To build the desktop app and run it as a packaged program instead of in dev mode:
+
+```sh
+vp run build:desktop
+vp run start:desktop          # starts the Electron app from the build
+vp run dist:desktop:dmg       # an unsigned macOS disk image in release/ (dist:desktop:linux, dist:desktop:win exist too)
 ```
 
-To try it once without an install, run `npx t3@latest`.
+macOS and Linux are the platforms we run. The Windows targets come from upstream and we do not test
+them. The phone app is built with Expo from `apps/mobile`; see [its README](./apps/mobile/README.md).
+An unsigned build may need your operating system's "open anyway" step, and macOS passkeys in the
+browser panel need a signed build.
 
-### Phone
+## Point it at a Mezze daemon
 
-Get the app from the [App Store](https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824) or [Google Play](https://play.google.com/store/apps/details?id=com.t3tools.t3code). Then follow [remote access](./docs/user/remote-access.md) to connect it to your computer.
+The server runs `zm` and talks to its socket on the machine it runs on, so install and start Mezze
+on that machine first (its README says how). Then:
 
-### Sign in to an agent
+- The app finds `zm` on the server's `PATH`. Set `ZM_BIN` to a full path to use another.
+- It finds the socket in `$ZM_HOME/zm.sock`, else `~/.zm/zm.sock`. Set `ZM_HOME` the way you do for `zm`.
+- Work items are read and written with Beads' `bd` commands. If you have only Mezze's `bd-zm`
+  (it is named so that it never replaces a Beads `bd`), set `BD_BIN=bd-zm` in the environment the
+  server starts in.
+- The app asks as you, not as an agent: variables that make `zm` act as an agent session are cleared
+  for the commands it runs.
+- The app does not manage the daemon. A `zm` command it runs starts the daemon when it needs one, as `zm`
+  does for you at a terminal (`ZM_NO_AUTOSTART=1` turns that off; Mezze's README has the details).
+  The app's own socket calls, such as the ones that run an agent session as a thread, report that no
+  daemon answers on the socket. Run `zm doctor` to check the machine; it never starts the daemon.
 
-T3 Code needs one agent that is installed and signed in. For example, install [Claude Code](https://claude.com/product/claude-code) and run `claude auth login`, or install [Codex CLI](https://developers.openai.com/codex/cli) and run `codex login`.
+## Updates
 
-[Provider setup](./docs/user/install.md#providers) has the steps for each agent. [Install T3 Code](./docs/user/install.md) covers nightly builds, AppImage, WSL, and NixOS.
+Nothing updates this app for you from T3 Tools. A packaged macOS build has an interim updater that
+clones a repository you name as `repository` in `config.json` in its `updater` folder (the app never
+writes that file, and no repository is set by default), builds the newest commit on that repository's
+`main` branch and swaps it in when you confirm, rolling back a build that does not start. Anywhere else, update with `git pull` and a rebuild.
 
-## "Wait, what are you selling me?"
+## Where state lives
 
-Nothing. We built T3 Code because we wanted the best possible development experience with agents. We were inspired by existing solutions like the Codex desktop app, Conductor, Claude Desktop and Cursor Glass, but none met our bar.
+The desktop app uses `~/.mezze` by default. It uses the `mezze` URL scheme and
+the `run.sengi.mezze` bundle ID. A development run keeps its state where
+`--home-dir` says, as above.
 
-We wanted something performant, remote-ready, and truly open. If we ever go the wrong direction, we want you to have everything you need to fork the source code and build the tool that you want, under your own name and branding.
+## Contributing and security
 
-## Documentation
-
-- [Install and first run](./docs/user/install.md)
-- [Remote access from a phone or another machine](./docs/user/remote-access.md)
-- [Permission modes](./docs/user/permission-modes.md)
-- [Source control](./docs/user/source-control.md)
-- [Connect outside agents over MCP](./docs/user/outside-agents.md)
-- [FAQ](./docs/user/faq.md)
-
-[All docs](./docs/README.md) has the full list.
-
-## Contributing
-
-We have limited review capacity. Small, focused fixes are the most likely to be merged. Features need an approved discussion first.
-
-- Read [CONTRIBUTING.md](./CONTRIBUTING.md) before you report a bug or open a pull request.
-- Put feature requests in [Ideas](https://github.com/pingdotgg/t3code/discussions/categories/ideas).
-- Build from source with the [development runbook](./docs/operations/00_development.md#first-checkout). The [architecture overview](./docs/internals/01_architecture.md) explains how it works.
-- Get help in [Discord](https://discord.gg/jn4EGJjrvv).
+See [CONTRIBUTING.md](./CONTRIBUTING.md) for where a change belongs and how it lands, and
+[SECURITY.md](./.github/SECURITY.md) to report a vulnerability. Everyone taking part follows the
+[Code of Conduct](./CODE_OF_CONDUCT.md).
 
 ## License
 
-The source code in this repository is licensed under the [MIT License](./LICENSE).
-
-## Trademarks and forks
-
-The MIT license applies **only to the source code**. It does not grant any rights to T3 Tools, Inc.'s trademarks, branding, or trade dress, including the **T3 Code** name, wordmark, logos, and application icons.
-
-If you fork, redistribute, or build on T3 Code's source code:
-
-- **Use your own branding.** Replace the T3 Code name, wordmark, logos, and application icons in any public fork, redistributed build, website, package, or app store listing.
-- **Be explicitly clear that your project is unofficial.** Do not use the T3 Code name, wordmark, logo, or branding in your own projects without making it unmistakably clear that your project is unofficial and not affiliated with or endorsed by T3 Tools, Inc.
-
-Using our name, wordmark, logo, or branding in a way that suggests official status or affiliation is trademark infringement and unlawful. **Any project indicating or implying that it is an official version of T3 Code when it is not will be pursued to the full extent of the law.**
-
-See [TRADEMARK.md](./TRADEMARK.md) for the full trademark and branding policy.
+MIT, as upstream's: [LICENSE](./LICENSE) carries upstream's text and copyright line. [NOTICE](./NOTICE)
+says which parts are ours.

@@ -469,6 +469,102 @@ it.effect("sql: a subagent thread becomes a candidate once its parent is done", 
   }).pipe(Effect.provide(layerSql)),
 );
 
+it.effect("sql: a finished helper settles under a live parent once its result reached it", () =>
+  Effect.gen(function* () {
+    const store = yield* ProjectionStore.ProjectionStoreV2;
+    const parent = yield* createThread("helper-parent");
+    type Delivery = "pending" | "acknowledged" | "delivered" | "disposed" | null;
+    const task = Effect.fn(function* (
+      name: string,
+      childThreadId: ThreadId,
+      origin: "app_owned" | "provider_native",
+      delivery: Delivery,
+      startedAt = old,
+    ) {
+      const id = NodeId.make(`node:helper:${name}`);
+      yield* store.apply({
+        id: EventId.make(`event:helper:${name}`),
+        type: "subagent.updated",
+        threadId: parent,
+        nodeId: id,
+        driver: ProviderDriverKind.make("codex"),
+        providerInstanceId,
+        occurredAt: old,
+        payload: {
+          id,
+          threadId: parent,
+          runId: null,
+          parentNodeId: NodeId.make("node:helper-parent"),
+          origin,
+          createdBy: "agent",
+          driver: ProviderDriverKind.make("codex"),
+          providerInstanceId,
+          providerThreadId: ProviderThreadId.make(`provider-thread:helper:${name}`),
+          childThreadId,
+          nativeTaskRef: null,
+          prompt: "Do the work",
+          title: name,
+          model: null,
+          ...(delivery === null
+            ? {}
+            : { completionDelivery: { state: delivery, observedByRunId: null } }),
+          status: "completed",
+          result: "Done",
+          startedAt,
+          completedAt: startedAt,
+          updatedAt: startedAt,
+        },
+      });
+    });
+    const helper = Effect.fn(function* (
+      name: string,
+      origin: "app_owned" | "provider_native",
+      delivery: Delivery,
+    ) {
+      const childThreadId = yield* createThread(`helper-${name}`, {
+        lineage: { parentThreadId: parent, relationshipToParent: "subagent", rootThreadId: parent },
+      });
+      yield* task(name, childThreadId, origin, delivery);
+      return childThreadId;
+    });
+    const delivered = yield* helper("delivered", "app_owned", "delivered");
+    const acknowledged = yield* helper("acknowledged", "app_owned", "acknowledged");
+    const native = yield* helper("native", "provider_native", null);
+    yield* helper("undelivered", "app_owned", "pending");
+    // Upstream settles a disposed result too: nothing is left for the parent to take.
+    const disposed = yield* helper("disposed", "app_owned", "disposed");
+    const followedUp = yield* helper("followed-up", "app_owned", "delivered");
+    yield* task("follow-up", followedUp, "app_owned", "pending", DateTime.add(old, { hours: 1 }));
+    const personWrote = yield* helper("person-wrote", "app_owned", "delivered");
+    // An ended run of its own would satisfy upstream's rule; the Z3 guard still keeps it.
+    yield* createRun(personWrote, "completed");
+    yield* store.apply({
+      id: EventId.make("event:helper:person-wrote:message"),
+      type: "message.updated",
+      threadId: personWrote,
+      occurredAt: old,
+      payload: {
+        createdBy: "user",
+        creationSource: "web",
+        id: MessageId.make("message:helper:person-wrote"),
+        threadId: personWrote,
+        runId: null,
+        nodeId: null,
+        role: "user",
+        text: "Look at this too",
+        attachments: [],
+        streaming: false,
+        createdAt: old,
+        updatedAt: old,
+      },
+    });
+    const ids = yield* store
+      .getSettlementCandidates()
+      .pipe(Effect.map((rows) => new Set(rows.map((row) => row.id))));
+    assert.deepEqual(ids, new Set([parent, delivered, acknowledged, native, disposed]));
+  }).pipe(Effect.provide(layerSql)),
+);
+
 it.effect("sql: a finished subagent waits for its active parent to hold the result", () =>
   Effect.gen(function* () {
     const store = yield* ProjectionStore.ProjectionStoreV2;

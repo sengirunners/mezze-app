@@ -65,6 +65,7 @@ import { primaryServerConfigAtom, primaryServerWelcomeAtom } from "../state/serv
 import { readProject } from "../state/entities";
 
 import { getDesktopSnapShotBridge } from "../lib/desktopSnapShot";
+import { ZmLaunchHealth } from "../zm/ZmLaunchHealth";
 import { isChunkLoadError } from "../lib/chunkReloadGuard";
 import { shouldResumeSnapShotSetupOnStartup } from "../lib/snapShotSetupResume";
 
@@ -163,6 +164,7 @@ function RootRouteView() {
           <RootRouteBranch />
         </SharedTooltipProvider>
       </AnchoredToastProvider>
+      <ZmLaunchHealth />
     </ToastProvider>
   );
 }

@@ -1,0 +1,4 @@
+{
+  "$comment": "Fork test files the weekly test prune judged and kept (docs/zm/automations.md § Templates). The report leaves these out of the files to judge. Value: why, under 15 words. Remove a line when its file goes.",
+  "files": {}
+}

@@ -1,0 +1,20 @@
+{
+  "name": "@t3tools/zm-fork",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vp test run --config ../../vite.config.ts --dir .",
+    "seam-drift": "node src/seam-drift.ts",
+    "clean-clone": "node src/clean-clone.ts",
+    "publish-prune": "node src/publish-prune.ts",
+    "shots": "node src/zm-shots.ts",
+    "shots:native": "node src/zm-native-shots.ts"
+  },
+  "dependencies": {
+    "@t3tools/zm-client": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

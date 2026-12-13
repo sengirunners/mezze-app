@@ -15,8 +15,10 @@ import type {
   ProviderUsageReaderEnv,
 } from "@t3tools/provider-core/server/driver";
 import { KiroDriver, type KiroDriverEnv } from "@t3tools/provider-kiro/server";
+import { ZmDriver, type ZmDriverEnv } from "@t3tools/provider-zm/server";
 
 export type BuiltInDriversEnv =
+  | ZmDriverEnv
   | AcpRegistryDriverEnv
   | AntigravityDriverEnv
   | ClaudeDriverEnv
@@ -29,6 +31,7 @@ export type BuiltInDriversEnv =
   | MuseDriverEnv;
 
 export const BUILT_IN_DRIVERS: ReadonlyArray<AnyProviderDriver<BuiltInDriversEnv>> = [
+  ZmDriver,
   CodexDriver,
   ClaudeDriver,
   CursorDriver,

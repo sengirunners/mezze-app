@@ -22,6 +22,7 @@ import {
   TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR,
 } from "./composerFocusRedirect";
 import { COMPOSER_SHORTCUT_COMMANDS, composerShortcutCommands } from "./composerShortcuts";
+import { zmIssueSwallowsChord } from "../../zm/zmIssueCover";
 
 /** Returning false lets the key through, except for cycling while a terminal owns focus. */
 export type ChatShortcutHandler = (context: {
@@ -107,6 +108,7 @@ interface ChatShortcutsInput {
    * dismissal on its pane and leaving non-composer window shortcuts to the outer chat.
    */
   readonly embedded?: boolean;
+  /** Type-to-focus skips it while it is inert (covered), so keys never reach a hidden draft. */
   readonly composerElement?: HTMLElement | null;
   readonly keybindings: ResolvedKeybindingsConfig;
   readonly scriptKeybindings: ResolvedKeybindingsConfig;
@@ -184,6 +186,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
         resolveShortcutCommand(event, keybindings, { context: shortcutContext }) ===
           "chat.citeSelection";
       if (
+        !input.composerElement?.closest("[inert]") &&
         !claimsCiteSelection &&
         !shortcutContext.terminalFocus &&
         !shortcutContext.modelPickerOpen &&
@@ -205,6 +208,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
       readContext: getShortcutContext,
     });
     if (!command || (inSideChatPane && !SIDE_CHAT_PANE_COMMANDS.has(command))) return;
+    if (zmIssueSwallowsChord(command, input.composerElement, event)) return;
     if (isRightPanelShortcutBlockedByContextMenu(command)) return;
     const isBlockedByOpenLayer =
       command === "rightPanel.close" ||

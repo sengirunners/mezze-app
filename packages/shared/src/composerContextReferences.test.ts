@@ -5,7 +5,7 @@ import {
   MessageId,
   ThreadId,
 } from "@t3tools/contracts";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { serializeAssistantCitation } from "./assistantCitations.ts";
 import {
@@ -23,6 +23,8 @@ import {
   threadLinkContextReferences,
   toComposerContextId,
 } from "./composerContextReferences.ts";
+
+vi.mock("@t3tools/zm-brand/hosted", () => ({ t3HostedServices: true }));
 
 const ctx = (value: string) => value as ComposerContextId;
 

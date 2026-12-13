@@ -1,0 +1,281 @@
+{
+  "name": "@t3tools/zm-client",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./schema": {
+      "types": "./src/schema.ts",
+      "import": "./src/schema.ts"
+    },
+    "./plainErrors": {
+      "types": "./src/plainErrors.ts",
+      "import": "./src/plainErrors.ts"
+    },
+    "./rpc": {
+      "types": "./src/rpc.ts",
+      "import": "./src/rpc.ts"
+    },
+    "./secretRequests": {
+      "types": "./src/secretRequests.ts",
+      "import": "./src/secretRequests.ts"
+    },
+    "./secretDrop": {
+      "types": "./src/secretDrop.ts",
+      "import": "./src/secretDrop.ts"
+    },
+    "./approver": {
+      "types": "./src/approver.ts",
+      "import": "./src/approver.ts"
+    },
+    "./server": {
+      "types": "./src/server.ts",
+      "import": "./src/server.ts"
+    },
+    "./sessions": {
+      "types": "./src/sessions.ts",
+      "import": "./src/sessions.ts"
+    },
+    "./attachments": {
+      "types": "./src/attachments.ts",
+      "import": "./src/attachments.ts"
+    },
+    "./media": {
+      "types": "./src/media.ts",
+      "import": "./src/media.ts"
+    },
+    "./compactionBudget": {
+      "types": "./src/compactionBudget.ts",
+      "import": "./src/compactionBudget.ts"
+    },
+    "./threadTokens": {
+      "types": "./src/threadTokens.ts",
+      "import": "./src/threadTokens.ts"
+    },
+    "./briefs": {
+      "types": "./src/briefs.ts",
+      "import": "./src/briefs.ts"
+    },
+    "./cardFace": {
+      "types": "./src/cardFace.ts",
+      "import": "./src/cardFace.ts"
+    },
+    "./cardOutcome": {
+      "types": "./src/cardOutcome.ts",
+      "import": "./src/cardOutcome.ts"
+    },
+    "./cardState": {
+      "types": "./src/cardState.ts",
+      "import": "./src/cardState.ts"
+    },
+    "./merge": {
+      "types": "./src/merge.ts",
+      "import": "./src/merge.ts"
+    },
+    "./decisions": {
+      "types": "./src/decisions.ts",
+      "import": "./src/decisions.ts"
+    },
+    "./pendingAnswers": {
+      "types": "./src/pendingAnswers.ts",
+      "import": "./src/pendingAnswers.ts"
+    },
+    "./sessionGroups": {
+      "types": "./src/sessionGroups.ts",
+      "import": "./src/sessionGroups.ts"
+    },
+    "./agents": {
+      "types": "./src/agents.ts",
+      "import": "./src/agents.ts"
+    },
+    "./reportReplies": {
+      "types": "./src/reportReplies.ts",
+      "import": "./src/reportReplies.ts"
+    },
+    "./askThreads": {
+      "types": "./src/askThreads.ts",
+      "import": "./src/askThreads.ts"
+    },
+    "./closingQuestions": {
+      "types": "./src/closingQuestions.ts",
+      "import": "./src/closingQuestions.ts"
+    },
+    "./copy": {
+      "types": "./src/copy.ts",
+      "import": "./src/copy.ts"
+    },
+    "./keptWorktrees": {
+      "types": "./src/keptWorktrees.ts",
+      "import": "./src/keptWorktrees.ts"
+    },
+    "./owed": {
+      "types": "./src/owed.ts",
+      "import": "./src/owed.ts"
+    },
+    "./questionReview": {
+      "types": "./src/questionReview.ts",
+      "import": "./src/questionReview.ts"
+    },
+    "./automationOutcome": {
+      "types": "./src/automationOutcome.ts",
+      "import": "./src/automationOutcome.ts"
+    },
+    "./automationReason": {
+      "types": "./src/automationReason.ts",
+      "import": "./src/automationReason.ts"
+    },
+    "./reportJudge": {
+      "types": "./src/reportJudge.ts",
+      "import": "./src/reportJudge.ts"
+    },
+    "./providerQuestions": {
+      "types": "./src/providerQuestions.ts",
+      "import": "./src/providerQuestions.ts"
+    },
+    "./teamChat": {
+      "types": "./src/teamChat.ts",
+      "import": "./src/teamChat.ts"
+    },
+    "./today": {
+      "types": "./src/today.ts",
+      "import": "./src/today.ts"
+    },
+    "./automations": {
+      "types": "./src/automations.ts",
+      "import": "./src/automations.ts"
+    },
+    "./automationRecords": {
+      "types": "./src/automationRecords.ts",
+      "import": "./src/automationRecords.ts"
+    },
+    "./deskBlocks": {
+      "types": "./src/deskBlocks.ts",
+      "import": "./src/deskBlocks.ts"
+    },
+    "./deskUrl": {
+      "types": "./src/deskUrl.ts",
+      "import": "./src/deskUrl.ts"
+    },
+    "./automationList": {
+      "types": "./src/automationList.ts",
+      "import": "./src/automationList.ts"
+    },
+    "./deskPage": {
+      "types": "./src/deskPage.ts",
+      "import": "./src/deskPage.ts"
+    },
+    "./teamAutomations": {
+      "types": "./src/teamAutomations.ts",
+      "import": "./src/teamAutomations.ts"
+    },
+    "./automationMove": {
+      "types": "./src/automationMove.ts",
+      "import": "./src/automationMove.ts"
+    },
+    "./automationPresets": {
+      "types": "./src/automationPresets.ts",
+      "import": "./src/automationPresets.ts"
+    },
+    "./automationTemplates": {
+      "types": "./src/automationTemplates.ts",
+      "import": "./src/automationTemplates.ts"
+    },
+    "./automationFilters": {
+      "types": "./src/automationFilters.ts",
+      "import": "./src/automationFilters.ts"
+    },
+    "./automationSettings": {
+      "types": "./src/automationSettings.ts",
+      "import": "./src/automationSettings.ts"
+    },
+    "./keyGroups": {
+      "types": "./src/keyGroups.ts",
+      "import": "./src/keyGroups.ts"
+    },
+    "./access": {
+      "types": "./src/access.ts",
+      "import": "./src/access.ts"
+    },
+    "./emailWorker": {
+      "types": "./src/emailWorker.ts",
+      "import": "./src/emailWorker.ts"
+    },
+    "./hand": {
+      "types": "./src/hand.ts",
+      "import": "./src/hand.ts"
+    },
+    "./lanes": {
+      "types": "./src/lanes.ts",
+      "import": "./src/lanes.ts"
+    },
+    "./owner": {
+      "types": "./src/owner.ts",
+      "import": "./src/owner.ts"
+    },
+    "./laneAsks": {
+      "types": "./src/laneAsks.ts",
+      "import": "./src/laneAsks.ts"
+    },
+    "./codexAccounts": {
+      "types": "./src/codexAccounts.ts",
+      "import": "./src/codexAccounts.ts"
+    },
+    "./usage": {
+      "types": "./src/usage.ts",
+      "import": "./src/usage.ts"
+    },
+    "./connections": {
+      "types": "./src/connections.ts",
+      "import": "./src/connections.ts"
+    },
+    "./host": {
+      "types": "./src/host.ts",
+      "import": "./src/host.ts"
+    },
+    "./door": {
+      "types": "./src/door.ts",
+      "import": "./src/door.ts"
+    },
+    "./fixtureAnswer": {
+      "types": "./src/fixtureAnswer.ts",
+      "import": "./src/fixtureAnswer.ts"
+    },
+    "./fixtures": {
+      "types": "./src/fixtures/index.ts",
+      "import": "./src/fixtures/index.ts"
+    },
+    "./automationVisibility": {
+      "types": "./src/automationVisibility.ts",
+      "import": "./src/automationVisibility.ts"
+    },
+    "./automationReview": {
+      "types": "./src/automationReview.ts",
+      "import": "./src/automationReview.ts"
+    },
+    "./automationClaims": {
+      "types": "./src/automationClaims.ts",
+      "import": "./src/automationClaims.ts"
+    },
+    "./publishSettings": {
+      "types": "./src/publishSettings.ts",
+      "import": "./src/publishSettings.ts"
+    },
+    "./devSeed": {
+      "types": "./src/devSeed.ts",
+      "import": "./src/devSeed.ts"
+    }
+  },
+  "scripts": {
+    "test": "vp test run --config ../../vite.config.ts --dir ."
+  },
+  "dependencies": {
+    "@t3tools/shared": "workspace:*",
+    "effect": "catalog:",
+    "yaml": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

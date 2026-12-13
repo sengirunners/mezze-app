@@ -12,6 +12,16 @@
     "voice-cleanup": "node --env-file-if-exists=../.env voice-cleanup/run.ts",
     "test-signal": "node --env-file-if-exists=../.env test-signal/run.ts",
     "workflow-authoring": "node --env-file-if-exists=../.env workflow-authoring/run.ts",
+    "zm-closing-check": "node zm-closing-check/run.ts",
+    "zm-closing-owner": "node zm-closing-owner/run.ts",
+    "zm-decision-line": "node zm-decision-line/run.ts",
+    "zm-turn-line": "node zm-turn-line/run.ts",
+    "zm-fix-answer": "node zm-fix-answer/run.ts",
+    "zm-question-review": "node zm-question-review/run.ts",
+    "zm-lane-suggest": "node zm-lane-suggest/run.ts",
+    "zm-automation-done": "node zm-automation-done/run.ts",
+    "zm-automation-outcome": "node zm-automation-outcome/run.ts",
+    "zm-automation-reason": "node zm-automation-reason/run.ts",
     "test": "vp test run --config ../vite.config.ts --dir ."
   },
   "dependencies": {

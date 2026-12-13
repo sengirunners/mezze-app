@@ -1,0 +1,57 @@
+diff --git a/android/src/main/java/expo/modules/observe/ObserveModule.kt b/android/src/main/java/expo/modules/observe/ObserveModule.kt
+--- a/android/src/main/java/expo/modules/observe/ObserveModule.kt
++++ b/android/src/main/java/expo/modules/observe/ObserveModule.kt
+@@ -33,7 +33,7 @@
+   private val context: Context
+     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
+ 
+-  private lateinit var observabilityManager: ObservabilityManager
++  private var observabilityManager: ObservabilityManager? = null
+   private lateinit var appMetricsModule: AppMetricsModule
+ 
+   private var lastIntegrations: Map<String, Any?> = emptyMap()
+@@ -49,15 +49,22 @@
+           "AppMetricsModule is required by ObserveModule. Make sure expo-app-metrics is installed."
+         }
+         val sessionManager = appMetricsModule.sessionManager
+-        observabilityManager = ObservabilityManager(
+-          context,
+-          appContext.service<ConstantsInterface>(),
+-          sessionManager = sessionManager
+-        )
++        // Like iOS, a build without `extra.eas.projectId` runs without Observe instead of
++        // failing every module's OnCreate, which red-screens the app at launch.
++        observabilityManager = try {
++          ObservabilityManager(
++            context,
++            appContext.service<ConstantsInterface>(),
++            sessionManager = sessionManager
++          )
++        } catch (e: IllegalStateException) {
++          Log.w(OBSERVE_TAG, "Observe is disabled: ${e.message}")
++          null
++        }
+       }
+ 
+       OnActivityEntersBackground {
+-        observabilityManager.scheduleBackgroundDispatch()
++        observabilityManager?.scheduleBackgroundDispatch()
+       }
+ 
+       Constant("clientId") {
+@@ -65,9 +72,12 @@
+       }
+ 
+       AsyncFunction("dispatchEvents") Coroutine { ->
+-        observabilityManager.dispatchUnsentMetrics()
+-        observabilityManager.dispatchUnsentLogs()
+-        observabilityManager.dispatchUnsentSpans()
++        val manager = observabilityManager
++        if (manager != null) {
++          manager.dispatchUnsentMetrics()
++          manager.dispatchUnsentLogs()
++          manager.dispatchUnsentSpans()
++        }
+       }
+ 
+       Function("configure") { config: Config ->

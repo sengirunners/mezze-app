@@ -36,6 +36,7 @@ describe("environment themes", () => {
         ...theme,
         id: "partial",
         colors: { canvas: "not-a-color", text: "#ffffff", futureRole: "#ffffff" },
+        tokens: { radius: "0", spacing: "0.3rem" },
       },
       {
         ...theme,
@@ -50,6 +51,8 @@ describe("environment themes", () => {
       "partial",
       "light-variant",
     ]);
+    expect(definitions[1]?.tokens).toEqual({ radius: "0", spacing: "0.3rem" });
+    expect(definitions[0]).not.toHaveProperty("tokens");
   });
 
   // Routes without the old root sync component (/connect, prompt-link landings) never saw them.

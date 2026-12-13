@@ -19,6 +19,8 @@ import {
 import { parseMarkdownWithMath } from "./markdownMath.ts";
 import { relabelThreadLinks } from "./threadLinksCopy.ts";
 
+vi.mock("@t3tools/zm-brand/hosted", () => ({ t3HostedServices: true }));
+
 const ref = (environmentId: string, threadId = "chat-1") => ({
   environmentId: EnvironmentId.make(environmentId),
   threadId: ThreadId.make(threadId),

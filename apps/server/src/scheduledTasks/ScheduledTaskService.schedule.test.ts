@@ -27,6 +27,103 @@ import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 
 const decodeUpsertInput = Schema.decodeUnknownEffect(ScheduledTaskUpsertInput);
 
+const localIso = (day: number, hour: number, minute: number) =>
+  DateTime.formatIso(
+    DateTime.makeZonedUnsafe(
+      { year: 2026, month: 7, day, hour, minute, second: 0, millisecond: 0 },
+      { timeZone: DateTime.zoneMakeLocal(), adjustForTimeZone: true },
+    ),
+  );
+
+it.effect.each(["once", "fixed_time"] as const)(
+  "retries an offline %s with backoff until dispatch recovers",
+  (type) =>
+    Effect.gen(function* () {
+      const now = localIso(1, 9, 0);
+      yield* TestClock.setTime(Date.parse(now) - 1_000);
+      const dueWork = yield* Ref.make<Effect.Effect<void>>(Effect.void);
+      const offline = yield* Ref.make(true);
+      const sends = yield* Ref.make(0);
+      const dependencies = Layer.mergeAll(
+        NodeCrypto.layer,
+        ManagedPolicy.layerTest(),
+        Layer.mock(Scheduler.Scheduler)({
+          register: (name, work) =>
+            name !== "scheduled-tasks"
+              ? Effect.void
+              : Effect.context<Effect.Services<typeof work>>().pipe(
+                  Effect.flatMap((context) =>
+                    Ref.set(dueWork, work.pipe(Effect.provideContext(context), Effect.orDie)),
+                  ),
+                ),
+        }),
+        Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+          launch: () =>
+            Effect.gen(function* () {
+              yield* Ref.update(sends, (n) => n + 1);
+              if (yield* Ref.get(offline)) {
+                return yield* Effect.die(new Error("Can't reach the API server (ENOTFOUND)"));
+              }
+              return { threadId: "thread:offline" } as never;
+            }),
+        }),
+        Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
+          namedProjectsRoot: "/projects",
+          isScratchProject: () => Effect.succeed(false),
+        }),
+        Layer.mock(ThreadManagementService.ThreadManagementService)({
+          getThreadShell: () => Effect.succeed(null),
+        }),
+        Layer.mock(SecretRequests.SecretRequests)({}),
+      );
+      const serviceLayer = ScheduledTaskService.layer.pipe(Layer.provide(dependencies));
+      yield* Effect.gen(function* () {
+        const service = yield* ScheduledTaskService.ScheduledTaskService;
+        yield* service.upsert(
+          yield* decodeUpsertInput({
+            id: "task:offline",
+            title: "Morning review",
+            prompt: "Review",
+            enabled: true,
+            schedule: type === "once" ? { type, runAt: now } : { type, timeOfDay: "09:00" },
+            projectId: "project:offline",
+            workspaceStrategy: { type: "root" },
+            modelSelection: { instanceId: "claude", model: "haiku" },
+            runtimeMode: "full-access",
+            interactionMode: "default",
+          }),
+        );
+        yield* TestClock.adjust("1 second");
+        const poll = Effect.flatten(Ref.get(dueWork));
+        yield* poll;
+        expect((yield* service.list()).tasks[0]?.nextRunAt).toBe(localIso(1, 9, 5));
+        yield* poll;
+        expect(yield* Ref.get(sends)).toBe(1);
+        yield* TestClock.adjust("5 minutes");
+        yield* poll;
+        expect(yield* Ref.get(sends)).toBe(2);
+        expect((yield* service.list()).tasks[0]?.nextRunAt).toBe(localIso(1, 9, 10));
+        yield* TestClock.adjust("5 minutes");
+        yield* poll;
+        expect(yield* Ref.get(sends)).toBe(3);
+        expect((yield* service.list()).tasks[0]?.nextRunAt).toBe(localIso(1, 9, 20));
+        yield* Ref.set(offline, false);
+      }).pipe(Effect.provide(serviceLayer));
+      // A restart keeps the pending retry.
+      yield* TestClock.adjust("10 minutes");
+      yield* Effect.gen(function* () {
+        const service = yield* ScheduledTaskService.ScheduledTaskService;
+        const poll = Effect.flatten(Ref.get(dueWork));
+        yield* poll;
+        yield* poll;
+        expect(yield* Ref.get(sends)).toBe(4);
+        expect((yield* service.list()).tasks[0]?.nextRunAt).toBe(
+          type === "once" ? null : localIso(2, 9, 0),
+        );
+      }).pipe(Effect.provide(serviceLayer));
+    }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
+);
+
 it.effect("keeps one queued occurrence of a recurring task while its bound thread is busy", () =>
   Effect.gen(function* () {
     yield* TestClock.setTime(Date.parse("2026-07-01T09:00:00.000Z"));

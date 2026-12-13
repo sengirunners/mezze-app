@@ -1030,6 +1030,20 @@ const EnvironmentThemeColors = Schema.Record(
   TrimmedNonEmptyString.check(Schema.isMaxLength(64)),
 );
 
+/** Shape and motion overrides as CSS values; see THEME_TOKEN_NAMES in @t3tools/shared/themePalettes. */
+const EnvironmentThemeToken = TrimmedNonEmptyString.check(
+  Schema.isMaxLength(200),
+  Schema.isPattern(/^[^;{}<>\\]*$/),
+);
+const EnvironmentThemeTokens = Schema.Struct({
+  radius: Schema.optional(EnvironmentThemeToken),
+  spacing: Schema.optional(EnvironmentThemeToken),
+  motionDuration: Schema.optional(EnvironmentThemeToken),
+  motionEasing: Schema.optional(EnvironmentThemeToken),
+  fontSans: Schema.optional(EnvironmentThemeToken),
+  fontMono: Schema.optional(EnvironmentThemeToken),
+});
+
 export const THEME_CSS_MAX_LENGTH = 100_000;
 
 const environmentThemeFields = {
@@ -1046,6 +1060,7 @@ const environmentThemeFields = {
       dark: Schema.optional(EnvironmentThemeColors),
     }),
   ),
+  tokens: Schema.optional(EnvironmentThemeTokens),
   /** Custom styles for web and desktop clients. */
   css: Schema.optional(Schema.String.check(Schema.isMaxLength(THEME_CSS_MAX_LENGTH))),
 };

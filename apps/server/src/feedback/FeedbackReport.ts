@@ -3,6 +3,7 @@ import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
+import { ZM_CLI_COMMANDS } from "../zm/cliCommands.ts";
 
 // Code points, as the scrubber caps them, so a valid input stays a valid report after redaction.
 const FeedbackText = Schema.String.check(Schema.isMaxCodePoints(300));
@@ -214,6 +215,7 @@ const T3_CLI_COMMANDS: ReadonlyArray<string> = [
   "t3 connect request cancel",
   "t3 connect status",
   "t3 connect unlink",
+  ...ZM_CLI_COMMANDS,
 ];
 
 export type FeedbackInput = typeof FeedbackInput.Type;

@@ -970,7 +970,8 @@ function mayStartSubagentFollowup(
   return (
     command.createdBy === "user" ||
     command.creationSource === "mcp" ||
-    command.usageLimitContinuationOfRunId !== undefined
+    command.usageLimitContinuationOfRunId !== undefined ||
+    command.manualContinuationOfRunId !== undefined
   );
 }
 
@@ -6785,11 +6786,23 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       });
     }
 
-    const sourceRun = runForSourcePoint(sourceProjection, command.sourcePoint);
+    if (command.freshContext === true && command.sideChat === true) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: "A side chat reads its parent, so it cannot start without context.",
+      });
+    }
+    // A fresh-context fork copies no run, so it needs no stable source point.
+    const sourceRun =
+      command.freshContext === true
+        ? null
+        : runForSourcePoint(sourceProjection, command.sourcePoint);
 
     // A side chat may open during the parent's first turn; it starts from a digest instead.
     if (
       sourceRun === null &&
+      command.freshContext !== true &&
       !(command.sideChat === true && command.sourcePoint.type === "latest_stable")
     ) {
       return yield* new OrchestratorDispatchError({
@@ -6865,6 +6878,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         payload: { ...sourceProjection.thread, group: madeGroup },
       });
     }
+    // A fresh-context fork (Z3 hand-off) carries no context, so it has no transfer.
+    if (command.freshContext === true) return;
     yield* emitEvent({
       type: "context-transfer.created",
       threadId: command.targetThreadId,
@@ -11188,6 +11203,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       (command.notification === undefined &&
         command.createdBy !== "user" &&
         command.usageLimitContinuationOfRunId === undefined &&
+        command.manualContinuationOfRunId === undefined &&
         command.senderThreadId === child.id)
     )
       return;
@@ -12615,11 +12631,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       }
       const nodeId = existing?.nodeId ?? command.nodeId;
       const now = yield* DateTime.now;
-      // A request is answered once, and a retry finds its card as it was
-      // asked: either one records the card unchanged.
+      // Terminal cards cannot reopen; a repeated ask preserves a pending card's last failure.
       const unchanged =
         existing !== undefined &&
-        (existing.linkStatus !== "pending" || command.linkStatus === "pending");
+        (existing.linkStatus !== "pending" ||
+          (command.linkStatus === "pending" && command.failure === undefined));
       const pending = command.linkStatus === "pending";
       const {
         type: _type,

@@ -239,7 +239,9 @@ function withFakeCodexEnv<A, E, R>(
     managedRuntime?: boolean;
     cliVersion?: string | null;
   },
-  effectFn: (textGeneration: TextGeneration.TextGeneration["Service"]) => Effect.Effect<A, E, R>,
+  effectFn: (
+    textGeneration: Effect.Success<ReturnType<typeof makeCodexTextGeneration>>,
+  ) => Effect.Effect<A, E, R>,
 ) {
   return Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -276,6 +278,27 @@ function withFakeCodexEnv<A, E, R>(
 }
 
 it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
+  it.effect("runs the closing-question fallback with Luna and the shell tool disabled", () =>
+    withFakeCodexEnv(
+      {
+        output: JSON.stringify({ asksOwner: true }),
+        models: ["gpt-6-luna"],
+        requireArg: '--config features.shell_tool=false --config web_search="disabled"',
+      },
+      (textGeneration) =>
+        Effect.gen(function* () {
+          const verdict = yield* textGeneration.runStructured({
+            operation: "closingQuestionCheck",
+            cwd: process.cwd(),
+            prompt: "Classify the closing question.",
+            outputSchema: Schema.Struct({ asksOwner: Schema.Boolean }),
+            modelSelection: createModelSelection(ProviderInstanceId.make("codex"), "gpt-6-luna"),
+          });
+          expect(verdict.asksOwner).toBe(true);
+        }),
+    ),
+  );
+
   it.effect.each(["exec"] as const)(
     "kills a stalled %s CLI when its request is interrupted",
     (command) =>

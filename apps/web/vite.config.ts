@@ -14,6 +14,9 @@ import pdfjsPkg from "pdfjs-dist/package.json" with { type: "json" };
 
 import { DEV_PROXIED_PATH_PREFIXES } from "@t3tools/shared/devProxy";
 
+import { Z3 } from "@t3tools/zm-brand";
+import { z3BrandVitePlugin } from "@t3tools/zm-brand/vite";
+
 import { cliTestFiles } from "../../scripts/lib/cli-test-files";
 import { loadRepoEnv } from "../../scripts/lib/public-config";
 import { resolveTaggedSourceVersion } from "../../scripts/lib/tagged-source-version";
@@ -260,6 +263,29 @@ function chunkCycleGuardPlugin(): Plugin {
   };
 }
 
+// zm-eakh.21: app imports of lucide-react resolve to src/icons.tsx so themes can swap icons.
+// icons.tsx, lucideIconByName.ts, and skinEnhance.ts (its swap targets) keep the real package.
+function iconMapPlugin(): Plugin {
+  const srcDir = new URL("./src/", import.meta.url).pathname;
+  const iconMap = `${srcDir}icons.tsx`;
+  const realImporters = new Set([
+    iconMap,
+    `${srcDir}lib/lucideIconByName.ts`,
+    `${srcDir}zm/skinEnhance.ts`,
+  ]);
+  return {
+    name: "zm:icon-map",
+    enforce: "pre",
+    resolveId(source, importer) {
+      const from = importer?.split("?")[0];
+      if (source !== "lucide-react" || !from?.startsWith(srcDir) || realImporters.has(from)) {
+        return null;
+      }
+      return iconMap;
+    },
+  };
+}
+
 // Vite emits every `new URL("x.wasm", import.meta.url)` it sees before tree-shaking, so engines we
 // never call (Office "lean" and preflight WASM) still ship in every server archive. A hashed name can
 // only be loaded by output that spells it; unhashed ones (PDF.js decoders) are looked up by name.
@@ -381,7 +407,7 @@ function bootstrapTitlePlugin(): Plugin {
         hostedAppChannel: configuredHostedAppChannel,
         development,
       });
-      const title = formatAppDisplayName({ baseName: "T3 Code", stageLabel });
+      const title = formatAppDisplayName({ baseName: Z3.baseName, stageLabel });
       return html.replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`);
     },
   };
@@ -408,6 +434,8 @@ export default defineConfig(({ command, mode }) => {
     },
     assetsInclude: ["**/*.wasm"],
     plugins: [
+      z3BrandVitePlugin(),
+      iconMapPlugin(),
       bootstrapTitlePlugin(),
       devCompressionPlugin(),
       desktopFrontendPlugin(),

@@ -9,6 +9,10 @@ import {
   ChevronRightIcon,
   ChevronUpIcon,
 } from "lucide-react";
+import {
+  TERMINAL_ANSI_COLOR_ROLES,
+  type TerminalAnsiColorRole,
+} from "@t3tools/shared/themePalettes";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import {
   applyThemeColorPreview,
@@ -55,6 +59,15 @@ import { msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react";
 import { m, type MessageResolver } from "../../i18n/messages";
 
 const THEME_EDITOR_SIMPLE_ROLES: ReadonlyArray<ThemeColorRole> = ["canvas", "accent"];
+
+/** `terminalAnsiBrightBlack` is labelled "Bright black" inside the Terminal palette group. */
+function terminalAnsiSlotLabel(role: TerminalAnsiColorRole): string {
+  const slot = role
+    .slice("terminalAnsi".length)
+    .replace(/([A-Z])/g, " $1")
+    .trim();
+  return slot.charAt(0) + slot.slice(1).toLowerCase();
+}
 
 type ThemeEditorColorFamily = Readonly<{
   id: string;
@@ -227,6 +240,16 @@ const THEME_EDITOR_ROLE_GROUPS: ReadonlyArray<{
         ],
       },
     ],
+  },
+  {
+    id: "terminal-palette",
+    title: msg("Terminal palette"),
+    families: TERMINAL_ANSI_COLOR_ROLES.map((role) => ({
+      id: role,
+      label: terminalAnsiSlotLabel(role),
+      role,
+      roles: [role],
+    })),
   },
   {
     id: "status",
@@ -446,6 +469,8 @@ export function ThemeEditorPanel({
               theme.label.trim().normalize("NFC").toLowerCase() === normalizedName),
         ) ?? null);
   const takenAppearances = mergeTarget ? getThemeModes(mergeTarget) : [];
+  // The editor does not edit tokens; they come from the theme saved into, else the seed.
+  const themeTokens = (mergeTarget ?? editingTheme ?? seedTheme)?.tokens;
   // A merge keeps the target's CSS when this draft has none.
   const cssForSave = css.trim() ? css : (mergeTarget?.css ?? "");
   const editableAppearances = editingTheme ? getThemeModes(editingTheme) : null;
@@ -490,8 +515,9 @@ export function ThemeEditorPanel({
       activeAppearance,
       previewSyntax,
       cssForSave,
+      themeTokens,
     );
-  }, [activeAppearance, colorsByAppearance, cssForSave, open, previewSyntax]);
+  }, [activeAppearance, colorsByAppearance, cssForSave, open, previewSyntax, themeTokens]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- restores the document theme when the editor closes or unmounts
   useEffect(() => {
@@ -858,6 +884,7 @@ export function ThemeEditorPanel({
             },
           }),
           ...(mergeTarget.collection ? { collection: mergeTarget.collection } : {}),
+          ...(themeTokens ? { tokens: themeTokens } : {}),
         });
         retiredTheme = editingTheme;
         retireMergedTheme(editingTheme, mergeTarget);
@@ -879,6 +906,7 @@ export function ThemeEditorPanel({
             syntax: editingTheme.syntax,
           }),
           ...(editingTheme.collection ? { collection: editingTheme.collection } : {}),
+          ...(themeTokens ? { tokens: themeTokens } : {}),
         });
       } else if (mergeTarget) {
         if (takenAppearances.includes(activeAppearance)) {
@@ -904,6 +932,7 @@ export function ThemeEditorPanel({
             syntax: { ...mergeTarget.syntax, ...seedSyntax },
           }),
           ...(mergeTarget.collection ? { collection: mergeTarget.collection } : {}),
+          ...(themeTokens ? { tokens: themeTokens } : {}),
         });
       } else {
         savedTheme = installCustomTheme(
@@ -912,6 +941,7 @@ export function ThemeEditorPanel({
             name,
             appearance: activeAppearance,
             colors: colorsForSave[activeAppearance],
+            ...(themeTokens ? { tokens: themeTokens } : {}),
             ...(isAdvanced ? {} : { managed: true }),
             ...(cssForSave ? { css: cssForSave } : {}),
             syntax: seedSyntax,

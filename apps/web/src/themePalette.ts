@@ -18,10 +18,13 @@ import {
   T3_CODE_DARK_THEME_COLORS,
   RESERVED_THEME_IDS,
   THEME_COLOR_ROLES,
+  THEME_TOKEN_NAMES,
   type ThemeAppearance,
   type ThemeColorRole,
   type ThemeColors,
   type ThemeDefinition,
+  type ThemeTokenName,
+  type ThemeTokens,
   type ThemeSyntax,
   type ThemeVariants,
 } from "@t3tools/shared/themePalettes";
@@ -31,7 +34,9 @@ import {
   type ContextChipAccentKind,
 } from "./lib/contextChipAccents";
 
+import { applyThemeIcons } from "./icons";
 import { m } from "./i18n/messages";
+import { applySkinTokenExtras } from "./zm/skinEnhance";
 import { appAtomRegistry, subscribeAtomChanges } from "./rpc/atomRegistry";
 import { applyThemeBackground } from "./themeBackground";
 import { applyThemeCss } from "./themeCss";
@@ -39,6 +44,7 @@ import { themeServerEnvironmentThemesAtom } from "./state/server";
 
 export { EMBER_THEME, GROVE_THEME, IRIS_THEME, OCEAN_THEME, T3_CHAT_THEME, THEME_COLOR_ROLES };
 export type { ThemeAppearance, ThemeColorRole, ThemeColors, ThemeDefinition, ThemeVariants };
+export type { ThemeTokens };
 
 const T3_CHAT_THEME_ID = "t3-chat" as const;
 const GROVE_THEME_ID = "grove" as const;
@@ -69,6 +75,7 @@ export type ThemeFile = Readonly<{
   appearance: ThemeAppearance;
   colors: ThemeColorOverrides;
   variants?: ThemeVariantOverrides;
+  tokens?: ThemeTokens;
   collection?: ThemeCollection;
   managed?: boolean;
   css?: string;
@@ -176,6 +183,28 @@ function lenientThemeColorOverrides(
   return overrides;
 }
 
+const THEME_TOKEN_NAME_SET: ReadonlySet<string> = new Set(THEME_TOKEN_NAMES);
+const MAX_THEME_TOKEN_LENGTH = 200;
+
+function toThemeTokenValue(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const token = value.trim();
+  return token.length > 0 && token.length <= MAX_THEME_TOKEN_LENGTH && !/[;{}<>\\]/.test(token)
+    ? token
+    : null;
+}
+
+/** Saved and published themes drop a bad token; theme files reject it in parseThemeTokens. */
+function lenientThemeTokens(value: unknown): ThemeTokens | undefined {
+  if (!isRecord(value)) return undefined;
+  const tokens: Partial<Record<ThemeTokenName, string>> = {};
+  for (const name of THEME_TOKEN_NAMES) {
+    const token = toThemeTokenValue(value[name]);
+    if (token) tokens[name] = token;
+  }
+  return Object.keys(tokens).length > 0 ? tokens : undefined;
+}
+
 function parseStoredThemeColors(value: unknown, appearance: ThemeAppearance): ThemeColors | null {
   if (!isRecord(value)) return null;
   return { ...getDefaultThemeColors(appearance), ...lenientThemeColorOverrides(value) };
@@ -233,6 +262,7 @@ function parseStoredTheme(value: unknown): ThemeDefinition | null {
   const variants = parseStoredThemeVariants(value.variants, value.appearance);
   if (value.variants !== undefined && variants === null) return null;
   const collection = parseThemeCollection(value.collection);
+  const tokens = lenientThemeTokens(value.tokens);
   const syntax = parseThemeSyntax(value.syntax);
 
   return {
@@ -241,6 +271,7 @@ function parseStoredTheme(value: unknown): ThemeDefinition | null {
     appearance: value.appearance,
     colors,
     ...(variants ? { variants } : {}),
+    ...(tokens ? { tokens } : {}),
     ...(syntax ? { syntax } : {}),
     ...(collection ? { collection } : {}),
     ...(value.managed === true ? { managed: true } : {}),
@@ -331,6 +362,7 @@ function environmentThemeDefinition(theme: EnvironmentTheme): ThemeDefinition {
       variantColors,
     );
   }
+  const tokens = lenientThemeTokens(theme.tokens);
 
   return {
     id: theme.id,
@@ -338,6 +370,7 @@ function environmentThemeDefinition(theme: EnvironmentTheme): ThemeDefinition {
     appearance: theme.appearance,
     colors: publishedThemeColors(theme, theme.appearance, theme.colors),
     ...(Object.keys(variants).length > 0 ? { variants } : {}),
+    ...(tokens ? { tokens } : {}),
     // Only the pure seeded form is guided-generator output. An exported file,
     // or seeds carrying explicit role overrides, must open Duplicate in the
     // advanced editor -- the guided one regenerates from canvas and accent and
@@ -1562,6 +1595,26 @@ function parseThemeColorOverrides(value: unknown): ThemeColorOverrides {
   return overrides;
 }
 
+function parseThemeTokens(value: unknown): ThemeTokens | undefined {
+  if (value === undefined) return undefined;
+  if (!isRecord(value)) throw new Error("Theme tokens must be an object.");
+
+  const tokens: Partial<Record<ThemeTokenName, string>> = {};
+  for (const [name, token] of Object.entries(value)) {
+    if (!THEME_TOKEN_NAME_SET.has(name)) {
+      throw new Error(`"${name}" is not a supported theme token.`);
+    }
+    const normalized = toThemeTokenValue(token);
+    if (!normalized) {
+      throw new Error(
+        `The "${name}" token must be a CSS value of ${MAX_THEME_TOKEN_LENGTH} characters or fewer, without ; { } < > or \\.`,
+      );
+    }
+    tokens[name as ThemeTokenName] = normalized;
+  }
+  return Object.keys(tokens).length > 0 ? tokens : undefined;
+}
+
 function parseThemeSeedColor(name: string, value: unknown): string {
   if (typeof value !== "string" || !toCanonicalThemeColor(value)) {
     throw new Error(m(msg`The theme's "${{ name }}" must be a literal CSS color.`));
@@ -1600,6 +1653,7 @@ export function parseThemeFile(value: unknown): ThemeDefinition {
   }
 
   const overrides = parseThemeColorOverrides(rawColors);
+  const tokens = parseThemeTokens(value.tokens);
   const collection = parseThemeCollection(value.collection);
   if (value.collection !== undefined && !collection) {
     throw new Error(m(msg("Theme collections need a valid id and label.")));
@@ -1646,6 +1700,7 @@ export function parseThemeFile(value: unknown): ThemeDefinition {
     appearance,
     colors: { ...fallback, ...overrides },
     ...(Object.keys(variants).length > 0 ? { variants } : {}),
+    ...(tokens ? { tokens } : {}),
     ...(syntax ? { syntax } : {}),
     ...(collection ? { collection } : {}),
     ...(value.managed === true ? { managed: true } : {}),
@@ -1676,6 +1731,7 @@ export function serializeThemeFile(theme: ThemeDefinition): string {
     appearance: canonicalTheme.appearance,
     colors: canonicalTheme.colors,
     ...(canonicalTheme.variants ? { variants: canonicalTheme.variants } : {}),
+    ...(canonicalTheme.tokens ? { tokens: canonicalTheme.tokens } : {}),
     ...(canonicalTheme.collection ? { collection: canonicalTheme.collection } : {}),
     ...(canonicalTheme.managed ? { managed: true } : {}),
     ...(canonicalTheme.css ? { css: canonicalTheme.css } : {}),
@@ -1746,10 +1802,44 @@ const APP_THEME_VARIABLES: Readonly<Record<ThemeColorRole, string>> = {
   terminalSelection: "--app-theme-terminal-selection-background",
   terminalScrollbar: "--app-theme-terminal-scrollbar",
   terminalScrollbarHover: "--app-theme-terminal-scrollbar-hover",
+  terminalAnsiBlack: "--app-theme-terminal-ansi-black",
+  terminalAnsiRed: "--app-theme-terminal-ansi-red",
+  terminalAnsiGreen: "--app-theme-terminal-ansi-green",
+  terminalAnsiYellow: "--app-theme-terminal-ansi-yellow",
+  terminalAnsiBlue: "--app-theme-terminal-ansi-blue",
+  terminalAnsiMagenta: "--app-theme-terminal-ansi-magenta",
+  terminalAnsiCyan: "--app-theme-terminal-ansi-cyan",
+  terminalAnsiWhite: "--app-theme-terminal-ansi-white",
+  terminalAnsiBrightBlack: "--app-theme-terminal-ansi-bright-black",
+  terminalAnsiBrightRed: "--app-theme-terminal-ansi-bright-red",
+  terminalAnsiBrightGreen: "--app-theme-terminal-ansi-bright-green",
+  terminalAnsiBrightYellow: "--app-theme-terminal-ansi-bright-yellow",
+  terminalAnsiBrightBlue: "--app-theme-terminal-ansi-bright-blue",
+  terminalAnsiBrightMagenta: "--app-theme-terminal-ansi-bright-magenta",
+  terminalAnsiBrightCyan: "--app-theme-terminal-ansi-bright-cyan",
+  terminalAnsiBrightWhite: "--app-theme-terminal-ansi-bright-white",
 };
 
 export function getThemeColorVariable(role: ThemeColorRole): string {
   return APP_THEME_VARIABLES[role];
+}
+
+/** Variables Tailwind and index.css already read; fonts sit beneath the user's Appearance fonts. */
+const THEME_TOKEN_VARIABLES: Readonly<Record<ThemeTokenName, string>> = {
+  radius: "--radius",
+  spacing: "--spacing",
+  motionDuration: "--default-transition-duration",
+  motionEasing: "--default-transition-timing-function",
+  fontSans: "--app-theme-font-sans",
+  fontMono: "--app-theme-font-mono",
+};
+
+function applyThemeTokens(root: HTMLElement, tokens: ThemeTokens | undefined): void {
+  for (const name of THEME_TOKEN_NAMES) {
+    const value = tokens?.[name];
+    if (value) root.style.setProperty(THEME_TOKEN_VARIABLES[name], value);
+    else root.style.removeProperty(THEME_TOKEN_VARIABLES[name]);
+  }
 }
 
 export const THEME_PREVIEW_ID = "__preview";
@@ -1760,6 +1850,7 @@ export function applyThemeColorPreview(
   appearance: ThemeAppearance,
   syntax: ThemeDefinition["syntax"],
   css?: string,
+  tokens?: ThemeTokens,
 ): void {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
@@ -1770,6 +1861,7 @@ export function applyThemeColorPreview(
   for (const [role, value] of Object.entries(colors) as Array<[ThemeColorRole, string]>) {
     if (isThemeColor(value)) root.style.setProperty(APP_THEME_VARIABLES[role], value);
   }
+  applyThemeTokens(root, tokens);
   applyContextChipVariables(root, colors);
   applyThemeCss(css);
   // A draft has no published wallpaper, so the stored theme's must not show under it.
@@ -1786,6 +1878,7 @@ export function applyThemePalette(theme: ThemePreference, appearance?: ThemeAppe
 
   setThemePreviewAppearance(null);
   const palette = getThemeDefinition(theme);
+  applyThemeIcons(palette?.id ?? null);
   setAppliedThemeSyntax(palette?.syntax);
   applyThemeCss(palette?.css);
   applyThemeBackground(palette?.id);
@@ -1797,6 +1890,8 @@ export function applyThemePalette(theme: ThemePreference, appearance?: ThemeAppe
     for (const [role, value] of Object.entries(colors) as Array<[ThemeColorRole, string]>) {
       root.style.setProperty(APP_THEME_VARIABLES[role], value);
     }
+    applyThemeTokens(root, palette.tokens);
+    applySkinTokenExtras(root, palette);
     applyContextChipVariables(root, colors);
     return;
   }
@@ -1805,6 +1900,7 @@ export function applyThemePalette(theme: ThemePreference, appearance?: ThemeAppe
   for (const variable of Object.values(APP_THEME_VARIABLES)) {
     root.style.removeProperty(variable);
   }
+  applyThemeTokens(root, undefined);
   applyContextChipVariables(root, getStandardPaintedThemeColors(appearance ?? "light"));
 }
 

@@ -9,6 +9,7 @@ import {
   staleLinkChoices,
   linkPairingNotice,
   linkRequestAnswerInput,
+  linkRequestAddress,
   linkRequestDefaultAccess,
   linkRequestDisplay,
   linkRequestFailureMessage,
@@ -74,8 +75,7 @@ const accessLabel = (access: AuthMcpClientAccess, resolve: MessageResolver) => {
 const LINK_SYMBOL: AppSymbolName = { ios: "link", android: "desktop_windows" };
 
 /** Whether the agent left the machine for the user to pick. */
-const picksMachine = (item: LinkRequestItem) =>
-  item.environmentId === undefined && item.url === undefined;
+const picksMachine = (item: LinkRequestItem) => item.environmentId === undefined;
 
 /**
  * Feed card for a link an agent asked the user to make. The user picks the
@@ -155,6 +155,13 @@ function PendingLinkRequest(props: {
           <Text className="font-sans text-sm leading-5 text-foreground-muted">{item.reason}</Text>
         ) : null}
       </View>
+      {item.failure !== undefined ? (
+        <Text className="font-sans text-sm text-foreground-muted">
+          <T>
+            Last try: <Var>{item.failure}</Var>
+          </T>
+        </Text>
+      ) : null}
       {error !== null ? (
         <Text
           accessibilityRole="alert"
@@ -217,7 +224,7 @@ function LinkRequestSheet(props: {
   const listed = useLinkableMachines(props.environmentId, true);
   const machines = useMemo(() => rankMachinesByHint(listed, item.hint), [listed, item.hint]);
   const [choice, setChoice] = useState<string | null>(null);
-  const [address, setAddress] = useState(item.url ?? "");
+  const [typedAddress, setAddress] = useState<string | null>(null);
   const [access, setAccess] = useState<AuthMcpClientAccess>(() => linkRequestDefaultAccess(item));
   // Kept with the target it was pasted for, so it never goes to another machine or address.
   const [pasted, setPasted] = useState({ key: "", code: "" });
@@ -236,6 +243,7 @@ function LinkRequestSheet(props: {
   });
   const selected = choice ?? linkRequestInitialMachine(item, machines);
   const target = linkRequestTarget(item, machines, selected, m);
+  const address = linkRequestAddress(item, target, typedAddress);
   const targetName =
     target.kind === "machine"
       ? target.label
@@ -297,7 +305,8 @@ function LinkRequestSheet(props: {
     }
     return linkRequestAnswerInput(item, {
       type: "link",
-      target: target.kind === "machine" && target.urls.length > 0 ? target : { url: address },
+      target: target.kind === "machine" ? target : { url: address },
+      address,
       access,
       pairingCode: code,
     });
@@ -380,6 +389,7 @@ function LinkRequestSheet(props: {
                 disabled={busy}
                 onPress={() => {
                   setChoice(machine.environmentId);
+                  setAddress(null);
                   setError(null);
                 }}
               />
@@ -392,12 +402,13 @@ function LinkRequestSheet(props: {
               disabled={busy}
               onPress={() => {
                 setChoice(ANOTHER_ADDRESS);
+                setAddress(null);
                 setError(null);
               }}
             />
           </SettingsSection>
         ) : null}
-        {needsAddress && item.url === undefined ? (
+        {needsAddress && (target.kind === "machine" || item.url === undefined) ? (
           <View className="gap-2">
             <TextInput
               accessibilityLabel={gt`Address`}

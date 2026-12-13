@@ -1,85 +1,56 @@
-# T3 Connect troubleshooting
+# T3 Connect (off in this build)
 
-A T3 Connect connection passes through four stages:
+T3 Connect is a relay that T3 Tools hosts. The Mezze app does not use it, so there is nothing to
+troubleshoot: its sign-in, its settings, its pages and the `t3 connect` commands are off, and the
+tunnel it set up for upstream's app is never started.
 
-1. **This device** reaches T3 Connect over the internet.
-2. **T3 Connect** verifies your sign-in and host link.
-3. **The host's tunnel** (`cloudflared`) forwards the request to the host.
-4. **T3 Code on the host** answers.
+If you cannot reach a machine from another device, use a route this build supports:
 
-When a connection fails, open **Settings → Environments**, select the environment, and choose **Details**—the first failed stage identifies the cause below. On the host itself, run `t3 connect status` or check **Settings → Sharing & access**.
+- [Pair over a LAN or private network](./remote-access.md#pair-over-a-lan-or-private-network)
+- [Tailscale HTTPS](./remote-access.md#tailscale-https)
+- [Desktop-managed SSH](./remote-access.md#desktop-managed-ssh)
+- [Reach one machine several ways](./remote-access.md#reach-one-machine-several-ways), to check
+  which route a machine answers on
 
-## The host's tunnel is offline
+To see why a connection fails, open **Settings > Environments**, find the environment and select
+**Details**.
 
-T3 Connect could not reach the host's tunnel (host is asleep/offline, T3 Code isn't running, or outbound port 7844 is blocked).
+## Older links
 
-1. Confirm the host is awake and running T3 Code.
-2. Run `t3 connect status` on the host.
-3. If the host was offline for 7+ days on an older version, start and update T3 Code on the host to recreate its tunnel.
+These headings stay so links from older builds still land here. In this build every one of them has the same answer: T3 Connect is off, so use a route above.
 
-## Port 7844 is blocked on the host
+### The host's tunnel is offline
 
-`cloudflared` connects outbound to Cloudflare on **TCP and UDP port 7844** (normal web traffic still works when 7844 is blocked).
+T3 Connect is off in this build.
 
-- **Tailscale exit node**: Run `tailscale set --exit-node=` on the host or allow outbound 7844 on the exit node.
-- **Work VPN / firewall**: Allow outbound TCP/UDP 7844, or bypass T3 Connect by adding a direct Tailscale route ([Reach one machine several ways](./remote-access.md#reach-one-machine-several-ways)).
+### Port 7844 is blocked on the host
 
-## The tunnel works, but T3 Code does not answer
+T3 Connect is off in this build.
 
-The tunnel is up, but T3 Code didn't respond on `127.0.0.1` (crashed, starting up, port changed, or `T3CODE_HOST` bound only a non-loopback IP).
+### The tunnel works but T3 Code does not answer
 
-Restart T3 Code on the host (`t3 service restart` for a background service) and run `t3 connect status`.
+T3 Connect is off in this build.
 
-## The T3 Connect address does not resolve or answer
+### The T3 Connect address does not resolve or answer
 
-The host's T3 Connect address failed DNS, TLS, connection, or timed out.
+T3 Connect is off in this build.
 
-1. Confirm the host is online and run `t3 connect status`.
-2. If only the host fails, check DNS/VPN/proxy (stale DNS caches clear in ~30 minutes).
-3. If the address no longer points to this host, re-link it: toggle **T3 Connect** off and on in **Settings → Sharing & access**, or run `t3 connect link` and restart the server.
+### This device can't reach T3 Connect
 
-## This device can't reach T3 Connect
+T3 Connect is off in this build.
 
-The issue is on the client device's network:
+### Sign-in, account or link problems
 
-1. Check for captive portals or dead Wi-Fi.
-2. Temporarily disable VPNs, firewalls, ad blockers, or DNS filters (on iPhone, test turning off Wi-Fi **Connectivity Assist**).
-3. Try another network or add a direct Tailscale route ([Reach one machine several ways](./remote-access.md#reach-one-machine-several-ways)).
+T3 Connect is off in this build.
 
-## Sign-in, account, or link problems
+### The clock is off
 
-- **Different account**: Sign in to the same T3 Connect account on both sides (on host: `t3 connect logout && t3 connect`).
-- **T3 Connect disabled on host**: Turn on **Settings → Sharing & access → T3 Connect** or run `t3 connect`.
-- **Link not yet applied**: Restart T3 Code on the host (`t3 service restart` or restart desktop app).
-- **Expired session**: Sign out of T3 Connect and sign back in.
-- **Waiting for device approval**: Approve the displayed code from an existing device or run `t3 auth connect-device approve <code>` on the host ([Approve new devices](./remote-access.md#approve-new-devices)).
-- **Machine limit reached**: Deregister an unused host or [link a paid T3 Chat account](./remote-access.md#more-machines-with-t3-chat), then restart the host.
+T3 Connect is off in this build.
 
-## The clock is off
+### The host runs an older T3 Code
 
-T3 Connect uses short-lived signed proofs. Enable automatic date and time on both the host and client device, then retry.
+T3 Connect is off in this build.
 
-## The host runs an older T3 Code
+### T3 Connect returned an error
 
-Update T3 Code on the host machine ([Updating T3 Code](./updating.md)).
-
-## T3 Connect returned an error
-
-| Error                                            | Fix                                                                                                                           |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
-| `environment_link_limit_exceeded` / tunnel limit | Deregister an unused host or link a paid T3 Chat account, then restart the host.                                              |
-| `auth_invalid` / `invalid_bearer`                | Run `t3 connect login` (or `t3 connect logout && t3 connect`), then restart the server.                                       |
-| Expired or invalid link proof                    | Sync system clock, update T3 Code, and restart.                                                                               |
-| HTTP 403 (unrecognized)                          | If device approval is on, update the client and approve it; otherwise check proxies/firewalls and save any Cloudflare Ray ID. |
-| HTTP 408, 429, or 5xx                            | Temporary—wait a few minutes for automatic retry.                                                                             |
-
-After fixing a permanent error, restart the host (`t3 service restart` or restart `t3 serve`). If T3 Code stops when SSH disconnects, see [background-service troubleshooting](./background-service.md#troubleshooting).
-
-## Report a problem
-
-Open an issue on [GitHub](https://github.com/pingdotgg/t3code/issues) with:
-
-- **Copy diagnostics** from the environment's **Details**
-- Output of `t3 connect status` on the host
-- Trace ID (if shown)
-- `~/.t3/userdata/logs/relay-client.ndjson` (tunnel tokens are already stripped)
+T3 Connect is off in this build.

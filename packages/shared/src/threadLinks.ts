@@ -1,4 +1,5 @@
 import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
+import { t3HostedServices } from "@t3tools/zm-brand/hosted";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import type { Nodes } from "mdast";
@@ -190,10 +191,17 @@ const hostedSegment = (id: string) =>
     (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
   );
 
+const hostedThreadUrl = (ref: ScopedThreadRef, origin = DEFAULT_HOSTED_APP_URL) =>
+  new URL(
+    `/threads/${hostedSegment(ref.environmentId)}/${hostedSegment(ref.threadId)}`,
+    origin,
+  ).toString();
+
 /** Opens the thread from anywhere: the hosted app offers the desktop app, the mobile app, or itself. */
 export function hostedThreadLink(ref: ScopedThreadRef, origin = DEFAULT_HOSTED_APP_URL): string {
-  const path = `/threads/${hostedSegment(ref.environmentId)}/${hostedSegment(ref.threadId)}`;
-  return new URL(path, origin).toString();
+  // Z3: T3's hosted app is off, so links stay in-app; angle brackets keep them links in Markdown.
+  if (!t3HostedServices && origin === DEFAULT_HOSTED_APP_URL) return `<${threadLinkHref(ref)}>`;
+  return hostedThreadUrl(ref, origin);
 }
 
 const HOSTED_PATH = new RegExp(`^(${HOSTED_SEGMENT})/(${HOSTED_SEGMENT})$`);
@@ -314,7 +322,7 @@ function threadLinkHref({ environmentId, threadId }: ThreadLink): string {
   }
   // A v2 link splits at its first slash, so an environment id holding one cannot be written there.
   return environmentId.includes("/") || UNSAFE_HREF.test(environmentId + threadId)
-    ? hostedThreadLink({ environmentId, threadId })
+    ? hostedThreadUrl({ environmentId, threadId })
     : `${V2_PREFIX}${environmentId}/${threadId}`;
 }
 

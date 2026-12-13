@@ -1,6 +1,8 @@
 import type { UsageProviderKind } from "@t3tools/contracts";
 import type {
   TranscriptUsageFormat,
+  UsageAgentRole,
+  UsageCacheWriteCause,
   UsageRecord,
   UsageSpeed,
 } from "@t3tools/provider-core/server/usage";
@@ -10,7 +12,7 @@ import { CLAUDE_SYNTHETIC_MODEL } from "../provider/Drivers/claudeUsage.ts";
 import { mergeUsageCopies } from "./usageAggregation.ts";
 import { GUARD_LENGTH, type TranscriptParsePosition } from "./usageTranscriptReader.ts";
 
-const USAGE_SCAN_CACHE_VERSION = 18 as const;
+const USAGE_SCAN_CACHE_VERSION = 19 as const;
 const SPEED_COMPATIBLE_SINCE_VERSION = 4;
 
 /**
@@ -18,8 +20,9 @@ const SPEED_COMPATIBLE_SINCE_VERSION = 4;
  * replace it, dropping saved usage for deleted transcripts. Separate files keep
  * the newer one; older files are removed once it is saved.
  */
-export const SCAN_CACHE_FILE_NAME = "usage-scan-cache-v18.json";
+export const SCAN_CACHE_FILE_NAME = "usage-scan-cache-v19.json";
 export const LEGACY_SCAN_CACHE_FILE_NAMES = [
+  "usage-scan-cache-v18.json",
   "usage-scan-cache-v17.json",
   "usage-scan-cache-v16.json",
   "usage-scan-cache-v15.json",
@@ -37,6 +40,8 @@ export const LEGACY_SCAN_CACHE_FILE_NAMES = [
 ] as const;
 
 const SPEEDS: readonly UsageSpeed[] = ["standard", "fast", "ultrafast"];
+const AGENT_ROLES: readonly UsageAgentRole[] = ["main", "subagent"];
+const CACHE_WRITE_CAUSES: readonly UsageCacheWriteCause[] = ["start", "warm", "idle5m", "idle1h"];
 
 export interface CachedFile {
   readonly size: number;
@@ -67,6 +72,8 @@ type SerializedRecord = readonly [
   rateModelIndex?: number | null,
   unresolvedServiceTierTurnId?: string | null,
   cacheCreation1hTokens?: number,
+  agentRoleIndex?: number | null,
+  cacheWriteCauseIndex?: number | null,
   modelCalls?: number,
 ];
 
@@ -128,11 +135,17 @@ function serializeFile(entry: CachedFile, tables: InternTables): SerializedFile 
     record.rateModel === undefined
       ? null
       : intern(tables.models, tables.modelIndex, record.rateModel),
-    ...(record.modelCalls !== undefined && record.modelCalls > 1
+    ...(record.agentRole !== undefined ||
+    record.cacheWriteCause !== undefined ||
+    (record.modelCalls !== undefined && record.modelCalls > 1)
       ? ([
           record.unresolvedServiceTierTurnId ?? null,
           record.cacheCreation1hTokens ?? 0,
-          record.modelCalls,
+          record.agentRole === undefined ? null : AGENT_ROLES.indexOf(record.agentRole),
+          record.cacheWriteCause === undefined
+            ? null
+            : CACHE_WRITE_CAUSES.indexOf(record.cacheWriteCause),
+          record.modelCalls ?? 1,
         ] as const)
       : record.cacheCreation1hTokens !== undefined
         ? ([record.unresolvedServiceTierTurnId ?? null, record.cacheCreation1hTokens] as const)
@@ -235,7 +248,15 @@ export function decodeScanCache(
       const rateModelIndex = row[11];
       const unresolvedServiceTierTurnId = row[12];
       const cacheCreation1h = row.length > 13 && row[13] !== undefined ? row[13] : 0;
-      const modelCalls = row.length > 14 && row[14] !== undefined ? row[14] : 1;
+      const agentRoleIndex = row[14];
+      const cacheWriteCauseIndex = row[15];
+      const modelCalls = row.length > 16 && row[16] !== undefined ? row[16] : 1;
+      const agentRole =
+        typeof agentRoleIndex === "number" ? AGENT_ROLES[agentRoleIndex] : undefined;
+      const cacheWriteCause =
+        typeof cacheWriteCauseIndex === "number"
+          ? CACHE_WRITE_CAUSES[cacheWriteCauseIndex]
+          : undefined;
 
       const speed = typeof speedIndex === "number" ? SPEEDS[speedIndex] : undefined;
       const model = typeof modelIndex === "number" ? models[modelIndex] : undefined;
@@ -251,6 +272,8 @@ export function decodeScanCache(
         !Number.isFinite(modelCalls) ||
         modelCalls < 0 ||
         (rateModelIndex != null && rateModel === undefined) ||
+        (agentRoleIndex != null && agentRole === undefined) ||
+        (cacheWriteCauseIndex != null && cacheWriteCause === undefined) ||
         typeof uncached !== "number" ||
         !Number.isFinite(uncached) ||
         typeof cached !== "number" ||
@@ -287,6 +310,8 @@ export function decodeScanCache(
         cacheCreation1hTokens?: number;
         reportedCostUsd: number | null;
         speed: UsageSpeed;
+        agentRole?: UsageAgentRole;
+        cacheWriteCause?: UsageCacheWriteCause;
         modelCalls?: number;
         unresolvedServiceTierTurnId?: string;
         dedupeKey: string | null;
@@ -316,6 +341,8 @@ export function decodeScanCache(
       };
       if (rateModel !== undefined) record.rateModel = rateModel;
       if (cacheCreation1h > 0) record.cacheCreation1hTokens = cacheCreation1h;
+      if (agentRole !== undefined) record.agentRole = agentRole;
+      if (cacheWriteCause !== undefined) record.cacheWriteCause = cacheWriteCause;
       if (calls > 1) record.modelCalls = calls;
       if (supportsUnresolvedTier && unresolvedServiceTierTurnId != null) {
         record.unresolvedServiceTierTurnId = unresolvedServiceTierTurnId;
@@ -365,10 +392,11 @@ export function decodeScanCache(
     }
     // Keep history for deleted rollouts, but re-parse incompatible reducer state:
     // v13 1h cache writes, v14 Codex ledgers, v15 rewound Codex counters,
-    // v17 time-keyed Grok turns, v18 Grok modelCalls for per-call context tiers.
+    // v17 time-keyed Grok turns, v19 Grok modelCalls for per-call context tiers.
     const legacy =
-      (entry.p === "claude" && version < 13) ||
-      (entry.p === "grok" && version < 18) ||
+      // v18 marks Claude subagents and cache-write causes; deleted transcripts keep them unknown.
+      (entry.p === "claude" && version < 18) ||
+      (entry.p === "grok" && version < 19) ||
       (format.state !== undefined &&
         (version < 6 ||
           (entry.p === "codex" && (version < 14 || (version < 15 && malformedCount > 0)))));

@@ -861,11 +861,12 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const workflow = yield* fs.readFileString(
-        yield* path.fromFileUrl(
-          new URL("../.github/workflows/desktop-macos-preview-publish.yml", import.meta.url),
-        ),
+      const workflowPath = yield* path.fromFileUrl(
+        new URL("../.github/workflows/desktop-macos-preview-publish.yml", import.meta.url),
       );
+      // The public tree drops this workflow (packages/zm-fork/src/publish-paths.ts), and its check.
+      if (!(yield* fs.exists(workflowPath))) return;
+      const workflow = yield* fs.readFileString(workflowPath);
       const { jobs } = yield* Schema.decodeEffect(
         fromYaml(
           Schema.Struct({
@@ -930,6 +931,36 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     assert.match(entitlements, /<key>com\.apple\.security\.device\.audio-input<\/key>\s*<true\/>/u);
     assert.notInclude(entitlements, "keychain-access-groups");
     assert.notInclude(entitlements, "com.apple.developer.web-browser.public-key-credential");
+  });
+
+  it("signs a Z3 build under its own app id, without a passkey domain", () => {
+    const env = {
+      T3CODE_APPLE_TEAM_ID: "ABC1234567",
+      T3CODE_MACOS_PROVISIONING_PROFILE: "/tmp/z3.provisionprofile",
+    };
+    const configuration = resolveMacPasskeySigningConfiguration(env, {
+      appId: "com.example.z3",
+      requirePasskeyDomains: false,
+    });
+    const entitlements = renderMacPasskeyEntitlements(configuration, {
+      touchIdKeychainAccessGroup: undefined,
+      browserPasskeys: false,
+    });
+
+    assert.deepStrictEqual(configuration.rpDomains, []);
+    assert.include(entitlements, "<string>ABC1234567.com.example.z3</string>");
+    assert.notInclude(entitlements, "com.t3tools.t3code");
+    assert.notInclude(entitlements, "com.apple.developer.associated-domains");
+    assert.notInclude(entitlements, "webcredentials:");
+    assert.include(entitlements, "<key>com.apple.security.cs.allow-jit</key>");
+    // T3's own builds still refuse to sign without one.
+    assert.throws(() => resolveMacPasskeySigningConfiguration(env));
+    // A configured domain still goes in.
+    const withDomain = resolveMacPasskeySigningConfiguration(
+      { ...env, T3CODE_CLERK_PASSKEY_RP_DOMAINS: "clerk.example.com" },
+      { appId: "com.example.z3", requirePasskeyDomains: false },
+    );
+    assert.deepStrictEqual(withDomain.rpDomains, ["clerk.example.com"]);
   });
 
   it("grants in-app browser passkey entitlements only when the provisioning profile does", () => {

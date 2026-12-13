@@ -1,3 +1,4 @@
+import { Z3 } from "@t3tools/zm-brand";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 
 import { AndroidIcon, AppleIcon } from "../Icons";
@@ -8,24 +9,15 @@ import { SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 
 const stores = [
-  {
-    label: msg("iPhone and iPad"),
-    store: "App Store",
-    url: "https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824",
-    Icon: AppleIcon,
-  },
-  {
-    label: "Android",
-    store: "Google Play",
-    url: "https://play.google.com/store/apps/details?id=com.t3tools.t3code",
-    Icon: AndroidIcon,
-  },
-];
+  { label: msg("iPhone and iPad"), store: "App Store", url: Z3.appStoreUrl, Icon: AppleIcon },
+  { label: "Android", store: "Google Play", url: Z3.playStoreUrl, Icon: AndroidIcon },
+].flatMap(({ url, ...rest }) => (url === undefined ? [] : [{ ...rest, url }]));
 
 export function MobileAppSettingsRow() {
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
   const m = useMessages();
+  if (stores.length === 0) return null;
   return (
     <SettingsRow
       {...searchableSetting("mobile-app")}

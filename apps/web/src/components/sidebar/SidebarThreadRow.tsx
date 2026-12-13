@@ -4,6 +4,9 @@ import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
 import { ThreadHoverCard, ThreadHoverCardTrigger } from "../ThreadHoverCard";
 import { ThreadTerminalStatusButton } from "../ThreadStatusIndicators";
+import { SkinWorkSprite } from "~/zm/skinStage/SkinBanner";
+import { ZmThreadOverBudgetMark, ZmThreadTokensLine } from "~/zm/ZmThreadTokens";
+import { ZmKeptWorktreeChip } from "~/zm/keptWorktrees/ZmKeptWorktreeChip";
 import { discardComposerDraft } from "../../lib/discardComposerDraft";
 import { formatWorktreePathForDisplay } from "../../worktreeCleanup";
 import { contextMenuSourceOf } from "../../contextMenuSource";
@@ -456,6 +459,7 @@ function SidebarThreadTooltip({
             </div>
           </div>
         ) : null}
+        <ZmThreadTokensLine environmentId={thread.environmentId} threadId={thread.id} />
         {thread.runtime?.lastError ? (
           <div
             className={cn(
@@ -676,7 +680,10 @@ const TOP_STATUS_ICONS = {
 
 function TopStatusIcon(props: { icon: keyof typeof TOP_STATUS_ICONS; className: string }) {
   const Icon = TOP_STATUS_ICONS[props.icon];
-  return <Icon aria-hidden className={cn("shrink-0", props.className)} />;
+  const icon = <Icon aria-hidden className={cn("shrink-0", props.className)} />;
+  // zm: a played skin's worker loops here while the thread works.
+  if (props.icon !== "working") return icon;
+  return <SkinWorkSprite size={props.className === "size-3" ? 12 : 16} fallback={icon} />;
 }
 
 type SidebarThreadRowProps = {
@@ -1514,6 +1521,14 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         {runningSubagents}
       </SharedTooltipTrigger>
     ) : null;
+  const zmKeptWorktreeId = `${threadKey}-kept-worktree`;
+  const zmKeptWorktreeChip = (
+    <ZmKeptWorktreeChip
+      id={zmKeptWorktreeId}
+      threadRef={threadRef}
+      finished={thread.archivedAt != null || thread.settledOverride === "settled"}
+    />
+  );
   // The status takes the time's place, wherever the layout puts the time.
   const statusNode = pendingSync ? (
     <PendingSyncLabel />
@@ -1542,7 +1557,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         }
       />
     ) : (
-      <span className={cn("inline-flex items-center gap-1 font-medium", topStatus.className)}>
+      <span
+        data-z3-status={topStatus.icon}
+        className={cn("inline-flex items-center gap-1 font-medium", topStatus.className)}
+      >
         <TopStatusIcon icon={topStatus.icon} className="size-4" />
         {/* Not a live region: a collapsed sidebar is inert, so
             BackgroundThreadAnnouncer and the open thread's
@@ -1753,6 +1771,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       )}
     >
       {renderLine("bottom", tokensFor("bottom"))}
+      {zmKeptWorktreeChip}
     </div>
   );
   const titleLineItems = renderLine("middle", tokensFor("middle"));
@@ -1834,6 +1853,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               data-sidebar-parent={props.navigationParent}
               aria-label={accessibility.label}
               aria-current={accessibility.current}
+              aria-describedby={zmKeptWorktreeId}
               data-testid={
                 outline
                   ? "sidebar-row-outline"
@@ -1895,6 +1915,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             {hostPressureIcon}
             {multiline || !shows("terminals") ? null : terminalStatusIcon}
             {multiline || !shows("issues") ? null : issueBadge}
+            <ZmThreadOverBudgetMark environmentId={thread.environmentId} threadId={thread.id} />
+            {multiline ? null : zmKeptWorktreeChip}
             {isRegeneratingTitle ? (
               <span role="status" className="sr-only">
                 <T>Regenerating title</T>
@@ -1961,6 +1983,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     // Folder rows have no status line, so the status takes the time slot.
                     // Outline rows keep the room for the title and show the icon alone.
                     <span
+                      data-z3-status={topStatus.icon}
                       className={cn(
                         "inline-flex items-center gap-1 text-xs font-medium",
                         topStatus.className,
@@ -2103,6 +2126,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             data-sidebar-parent={props.navigationParent}
             aria-label={accessibility.label}
             aria-current={accessibility.current}
+            aria-describedby={zmKeptWorktreeId}
             data-testid="sidebar-row-card"
             aria-busy={isRegeneratingTitle || undefined}
             className={rowSurfaceClassName}
@@ -2147,6 +2171,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               {hostPressureIcon}
               {renderLine("top", topTokens.slice(leadingTopTokens))}
             </div>
+            <ZmThreadOverBudgetMark environmentId={thread.environmentId} threadId={thread.id} />
             {sortable?.isDragging ? (
               dragDestination
             ) : (

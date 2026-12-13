@@ -10,6 +10,7 @@ export function FoldedSettingsSection({
   id,
   title,
   summary,
+  description,
   control,
   headerPlacement = "inside",
   collapsedContent,
@@ -18,6 +19,8 @@ export function FoldedSettingsSection({
   readonly id: string;
   readonly title: ReactNode;
   readonly summary?: string | null;
+  /** One plain sentence under the header, visible folded or open. */
+  readonly description?: string;
   readonly control?: ReactNode;
   readonly headerPlacement?: "inside" | "outside";
   /** Shown under the header only while folded. */
@@ -88,6 +91,11 @@ export function FoldedSettingsSection({
             <div className="ms-auto flex max-w-full items-center py-1.5">{control}</div>
           ) : null}
         </div>
+        {description ? (
+          <p className="-mt-1.5 pe-3 pb-2.5 ps-9 text-xs text-muted-foreground sm:pe-4 sm:ps-10">
+            {description}
+          </p>
+        ) : null}
         {!open && collapsedContent ? (
           <div className="border-t border-border/50 empty:hidden">{collapsedContent}</div>
         ) : null}

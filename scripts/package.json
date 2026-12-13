@@ -16,6 +16,7 @@
     "@t3tools/provider-testing": "workspace:*",
     "@t3tools/shared": "workspace:*",
     "@t3tools/tailscale": "workspace:*",
+    "@t3tools/zm-brand": "workspace:*",
     "agent-device": "0.22.0",
     "e2e": "0.24.0",
     "effect": "catalog:",
