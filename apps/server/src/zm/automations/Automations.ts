@@ -110,7 +110,7 @@ const NOOP_BRIEF_B = [
   'Brief if the owner chose "It is meant to be quiet":',
   "1. Read the job with get_scheduled_task_file.",
   "2. Add `noop: expected` to its frontmatter and save it with put_scheduled_task_file. Change nothing else.",
-  "3. Z3 then never asks about its no-ops again; removing the key re-arms the ask.",
+  "3. Mezze then never asks about its no-ops again; removing the key re-arms the ask.",
 ].join("\n");
 
 const summarize = (
@@ -166,7 +166,7 @@ const troubleOf = (
   failureStreak: number,
 ): string | null => {
   if (!task.enabled && autoPausedAt !== null) {
-    return `it failed ${timesInARow(Math.max(failureStreak, 1))} and Z3 paused it.`;
+    return `it failed ${timesInARow(Math.max(failureStreak, 1))} and Mezze paused it.`;
   }
   if (task.enabled && task.blockedByPolicy !== undefined) {
     return `a policy keeps it from running (${task.blockedByPolicy}).`;
@@ -298,8 +298,8 @@ const stuckAsk = (input: {
   const history = input.repeat
     ? "It fails the same way it did before a fix agent last worked on it. "
     : tried > 0
-      ? `Z3's fix agents tried ${tried === 1 ? "once" : `${tried} times`} in the last day and could not fix it. `
-      : "Z3 could not start a fix agent for it. ";
+      ? `Mezze's fix agents tried ${tried === 1 ? "once" : `${tried} times`} in the last day and could not fix it. `
+      : "Mezze could not start a fix agent for it. ";
   const context =
     `The automation ${title} ` +
     (input.advisory ? "is advisory: it blocks no merge, and it " : "") +
@@ -339,10 +339,10 @@ const stuckAsk = (input: {
   return {
     ...base,
     title: `${title} needs a person`,
-    question: `${title} is still broken. What should Z3 do?`,
+    question: `${title} is still broken. What should Mezze do?`,
     context,
     choices: [
-      "Try again | Z3 starts another fix agent now, which reads your answer | Another agent run is spent",
+      "Try again | Mezze starts another fix agent now, which reads your answer | Another agent run is spent",
       "Turn it off | The job stays off until someone turns it on | The job's work stops",
     ],
     recommend: "a",
@@ -791,7 +791,7 @@ export const makeWith = Effect.gen(function* () {
     yield* targets.workComment({
       work,
       body:
-        `AGENT DECISION: Z3 repaired the automation ${task.title} (${outcome.kind}) after it ` +
+        `AGENT DECISION: Mezze repaired the automation ${task.title} (${outcome.kind}) after it ` +
         `failed ${timesInARow(failures)}, turned it back on and ran it once. ${outcome.why}\n\n` +
         `Old prompt:\n${outcome.oldPrompt}\n\nNew prompt:\n${outcome.newPrompt}`,
     });
@@ -897,7 +897,7 @@ export const makeWith = Effect.gen(function* () {
       targets.fileWork({
         title: ownerTitle(task),
         body:
-          `Owner item of the Z3 automation "${task.title}" (scheduled task ${task.id}). Z3 filed ` +
+          `Owner item of the Mezze automation "${task.title}" (scheduled task ${task.id}). Mezze filed ` +
           "it when the job first needed a person; its fix agents and Decisions asks hang here.",
         cwd: root,
       }),
@@ -1133,11 +1133,11 @@ export const makeWith = Effect.gen(function* () {
     linkChecked.delete(`${task.id}:${bead}`);
     const body =
       to === "done"
-        ? `Z3: the automation ${task.title} passed its last runs (${runs
+        ? `Mezze: the automation ${task.title} passed its last runs (${runs
             .filter((run) => run.status === "succeeded")
             .slice(0, RECOVERY_RUNS)
             .map((run) => `${run.id} at ${run.startedAt}`)
-            .join(", ")}), so this item is closed. Z3 reopens it if the job fails again.`
+            .join(", ")}), so this item is closed. Mezze reopens it if the job fails again.`
         : `REOPENED: the automation ${task.title} failed again (run ${newest.id} at ${newest.startedAt}).`;
     yield* Effect.ignore(targets.workComment({ work: bead, body }));
   });
@@ -1540,7 +1540,7 @@ export const makeWith = Effect.gen(function* () {
       title: `Suggestions for ${task.title}`,
       question: `Act on the digest's suggestions for ${task.title}?`,
       context:
-        `The automation ${task.title} wrote its digest and has suggestions Z3 will not apply ` +
+        `The automation ${task.title} wrote its digest and has suggestions Mezze will not apply ` +
         `on its own. ${listed ? suggestions.map((line, index) => `${index + 1}. ${line}`).join(" ") : "They are in the digest on the item."}`,
       choices: [
         "Act on them | Someone changes the job as suggested | Takes a person's time",
@@ -1695,7 +1695,7 @@ export const makeWith = Effect.gen(function* () {
           body:
             `NO-OP STREAK: the automation ${task.title} (scheduled task ${task.id}, fired by ` +
             `${trigger}) ran ${streak} times in a row and found nothing to do each time. ` +
-            "Z3 asked the owner what to do; their answer lands here as OWNER DECISION.\n\n" +
+            "Mezze asked the owner what to do; their answer lands here as OWNER DECISION.\n\n" +
             `Latest results:\n${latest.map((line) => `- ${line}`).join("\n")}\n\n` +
             `${NOOP_BRIEF_A}\n\n${NOOP_BRIEF_B}`,
         })
@@ -1724,10 +1724,10 @@ export const makeWith = Effect.gen(function* () {
         (listed
           ? `Its latest results: ${latest.map((line, index) => `${index + 1}. ${line}`).join(" ")} `
           : "Its latest results are on the item. ") +
-        "Z3 will not pause it or ask again until a run does something.",
+        "Mezze will not pause it or ask again until a run does something.",
       choices: [
         "Stop the repeat wakes | An agent finds what fires the job and makes it fire only when something changed | One agent run; the job may then wake less often",
-        "It is meant to be quiet | An agent marks the job `noop: expected` so Z3 stops asking | The job keeps waking as often as now",
+        "It is meant to be quiet | An agent marks the job `noop: expected` so Mezze stops asking | The job keeps waking as often as now",
       ],
       recommend: "a",
       why: "Each run that finds nothing still costs an agent turn; the job should wake when something changed.",

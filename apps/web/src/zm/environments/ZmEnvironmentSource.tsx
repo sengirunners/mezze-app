@@ -30,7 +30,7 @@ export function useZmEnvironmentSourceCard() {
     : {
         mode: ZM_ENVIRONMENT_SOURCE,
         title: "zm machine",
-        description: "Start or connect Z3 on a machine zm knows. No host or code to copy.",
+        description: "Start or connect Mezze on a machine zm knows. No host or code to copy.",
         icon: <Server aria-hidden className="size-4" />,
       };
 }

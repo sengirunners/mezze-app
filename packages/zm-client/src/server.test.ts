@@ -230,7 +230,7 @@ describe("runZmJson", () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.live("runs zm as the person, not as an agent session Z3 was started from", () =>
+  it.live("runs zm as the person, not as an agent session Mezze was started from", () =>
     Effect.gen(function* () {
       const bin = fakeZm(
         `printf '%s' "\${ZM_AS:-person}:\${CLAUDE_CODE_SESSION_ID:-none}:\${CLICOLOR_FORCE:-plain}"`,
@@ -1188,7 +1188,7 @@ describe("zm verbs", () => {
 });
 
 describe("environment ensure", () => {
-  it.live("asks zm for Z3 with the caller's scopes at most, and refuses a scope it lacks", () =>
+  it.live("asks zm for Mezze with the caller's scopes at most, and refuses a scope it lacks", () =>
     Effect.gen(function* () {
       const log = NodePath.join(
         NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "zm-log-")),

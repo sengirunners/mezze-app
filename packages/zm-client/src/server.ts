@@ -1333,7 +1333,7 @@ export const makeZmWsHandlers = Effect.fn("zm.makeWsHandlers")(function* (option
           // oxlint-disable-next-line t3code/require-error-cause -- ZmError goes to clients, and the cause would quote zm's raw output.
           new ZmError({
             reason: "unexpected_output",
-            message: "zm t3 printed JSON this Z3 cannot read; update zm or Z3.",
+            message: "zm t3 printed JSON this Mezze cannot read; update zm or Mezze.",
           }),
       ),
     );

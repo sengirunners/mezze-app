@@ -90,7 +90,7 @@ export function ZmClosingQuestion(props: {
     if (result._tag !== "Success") {
       return {
         kind: "failed",
-        problem: { message: "Z3 couldn't reach zm. Try again.", action: "retry" },
+        problem: { message: "Mezze couldn't reach zm. Try again.", action: "retry" },
       };
     }
     if (result.value._tag === "decided") return { kind: "done", line: label };

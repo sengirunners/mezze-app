@@ -53,7 +53,7 @@ const BrowserProblemsTool = Tool.make("zm_browser_problems", {
 
 const WalkEvidenceTool = Tool.make("zm_walk_evidence", {
   description:
-    "Live evidence from the UX walk the user records in Z3's browser: what they did and what broke, as it happens. Returns the walk's new actions.jsonl rows since `cursor` (omit it for the first call) and the cursor for the next call. Rows have `ev` and `t` (epoch ms): console (warnings and errors), pageerror, http and write (failed reads, and writes with status and bodies), nav, click, change, and note (`shot` and `full` are screenshot paths; a later note row with edit: true adds the user's words). Reads the walk recorded in this thread's browser.",
+    "Live evidence from the UX walk the user records in Mezze's browser: what they did and what broke, as it happens. Returns the walk's new actions.jsonl rows since `cursor` (omit it for the first call) and the cursor for the next call. Rows have `ev` and `t` (epoch ms): console (warnings and errors), pageerror, http and write (failed reads, and writes with status and bodies), nav, click, change, and note (`shot` and `full` are screenshot paths; a later note row with edit: true adds the user's words). Reads the walk recorded in this thread's browser.",
   parameters: Schema.Struct({
     cursor: Schema.optional(Schema.String),
   }),
@@ -87,11 +87,11 @@ const WalkEvidenceTool = Tool.make("zm_walk_evidence", {
 export const ZmBrowserToolkit = Toolkit.make(BrowserProblemsTool, WalkEvidenceTool);
 
 const NOT_HERE =
-  "No walk has recorded in this thread's browser since Z3 started. Walks record in the Z3 desktop app; only an environment running in that app can read their evidence, so a remote environment cannot.";
+  "No walk has recorded in this thread's browser since Mezze started. Walks record in the Mezze desktop app; only an environment running in that app can read their evidence, so a remote environment cannot.";
 const RECORDING =
   "Recording. Call again with `cursor` for new rows. The video, transcript and brief exist only after the walk stops and Worm's engine prepares the folder.";
 const STOPPED =
-  "The walk has stopped. Z3 then has Worm's engine prepare the folder; when it finishes, the video, transcript and brief are there (start with index.md).";
+  "The walk has stopped. Mezze then has Worm's engine prepare the folder; when it finishes, the video, transcript and brief are there (start with index.md).";
 
 const invalid = (message: string) =>
   new OrchestratorMcpFailure({ code: "invalid_request", message });

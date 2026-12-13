@@ -25,7 +25,7 @@ export interface RecordStatus {
 const RECORD_ROW_TEXT: Record<Exclude<RecordRowKind, "unapplied">, string> = {
   conflict: "Changed here and in zm. Pick which version to keep; edits wait until you do.",
   secret: "Not running here yet: it needs its webhook signing secret on this machine.",
-  hold: "Paused here by Z3 after failures; zm still says on. A repair or resume ends the hold.",
+  hold: "Paused here by Mezze after failures; zm still says on. A repair or resume ends the hold.",
   held: "Turned off or moved here; zm hears it when it next answers.",
   unlinked: "Not in zm: it runs here, but no other machine sees or changes it.",
 };
@@ -34,7 +34,7 @@ const NOT_HOLDER = "This install does not hold the automations home.";
 
 /** The proposal that moves a home's jobs to the install waiting for them (zm's P-2 CLI). */
 export const takeoverCommand = (project: string, home: string) =>
-  `zm automations home takeover ${home} -P ${project} --why "The Z3 install on ${home} lost its claim on the home's jobs, so they do not run; move them to the install waiting for them."`;
+  `zm automations home takeover ${home} -P ${project} --why "The Mezze install on ${home} lost its claim on the home's jobs, so they do not run; move them to the install waiting for them."`;
 
 const rowOf = (link: ZmAutomationRecordState["links"][number], title: string): RecordRow | null => {
   const row = { taskId: link.taskId, recordId: link.recordId, title, present: link.present };

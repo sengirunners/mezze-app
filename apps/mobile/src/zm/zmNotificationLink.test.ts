@@ -16,7 +16,7 @@ const response = (data: Record<string, unknown>) => ({
   notification: { request: { identifier: "n1", content: { data } } },
 });
 
-describe("Z3 notification taps", () => {
+describe("Mezze notification taps", () => {
   it.each([
     ["/decisions/env-1/01ASK", "/decisions/env-1/01ASK"],
     ["/decisions", "/decisions"],
@@ -34,7 +34,7 @@ describe("Z3 notification taps", () => {
   });
 });
 
-describe("Z3 notification links open their screen", () => {
+describe("Mezze notification links open their screen", () => {
   it.each([
     ["/chat", { name: "ZmChat" }],
     [

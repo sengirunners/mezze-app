@@ -4,6 +4,7 @@ import * as NodePath from "node:path";
 
 import { originalPositionFor, TraceMap } from "@jridgewell/trace-mapping";
 
+import { BrandEdits } from "./brand-map.ts";
 import { rebrandSource } from "./source.ts";
 import { isBrandedFile } from "./text.ts";
 import { writeZ3WebAssets } from "./web-assets.ts";
@@ -23,7 +24,8 @@ function rebrandBundleFile(file: string, repoRoot: string): boolean {
   // Without a map there is no telling first-party text from a dependency's; leave it.
   if (!NodeFS.existsSync(mapFile)) return false;
   const code = NodeFS.readFileSync(file, "utf8");
-  const map = new TraceMap(NodeFS.readFileSync(mapFile, "utf8"), mapFile);
+  const raw = NodeFS.readFileSync(mapFile, "utf8");
+  const map = new TraceMap(raw, mapFile);
   const starts = lineStarts(code);
   const keepAt = (offset: number) => {
     let low = 0;
@@ -38,8 +40,11 @@ function rebrandBundleFile(file: string, repoRoot: string): boolean {
     const absolute = source.startsWith("file://") ? new URL(source).pathname : source;
     return !isBrandedFile(NodePath.relative(repoRoot, NodePath.resolve(absolute)));
   };
-  const next = rebrandSource(code, file, keepAt);
+  const edits = new BrandEdits();
+  const next = rebrandSource(code, file, keepAt, edits.record);
   if (next === null) return false;
+  const updated = { ...JSON.parse(raw), mappings: edits.bundleMappings(map, starts) };
+  NodeFS.writeFileSync(mapFile, JSON.stringify(updated));
   NodeFS.writeFileSync(file, next);
   return true;
 }

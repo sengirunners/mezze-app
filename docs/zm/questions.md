@@ -1,21 +1,21 @@
 # Agent questions
 
 Agents ask a person through zm asks, state their default and keep working; nothing blocks the
-turn. Z3's orchestration text tells every provider's agent to do so (a question left in chat is lost
+turn. Mezze's orchestration text tells every provider's agent to do so (a question left in chat is lost
 when the thread settles), and the T3 MCP server's `decision_ask` gives every provider the same path,
-since zm's own `ask_new` reaches only agents zm is installed into. Its ask's `asked_by` is Z3's
+since zm's own `ask_new` reaches only agents zm is installed into. Its ask's `asked_by` is Mezze's
 session, not the agent's, so the tool links the ask to the calling thread when it makes it. Without `to` the card goes to
-`me`, the person this Z3's zm identity belongs to (zm falls back to the project's owners only when it knows no
+`me`, the person this app's zm identity belongs to (zm falls back to the project's owners only when it knows no
 such person, as on a shared box), never to every owner by accident (zm-u86y); `owners` asks them all
 on purpose; `to` names one person as the user said it (sent as `--owner`, so zm resolves
 the name or refuses with its list, which goes back to the agent verbatim; `me` is whoever started the
-work, which zm resolves). Z3's own cards (a provider's question, a live
+work, which zm resolves). Mezze's own cards (a provider's question, a live
 lane) go to `me` too (a run's closing question is the exception: it goes to the project's owners, below), sent as zm's `--to me` (`--owner` is a plain name lookup and refuses `me`); a zm too old for it fails them with an "update zm" message, never to the owners
-instead. Z3 reads who "you" is from zm's people directory (`zm people`, the row marked `you`), so an
+instead. Mezze reads who "you" is from zm's people directory (`zm people`, the row marked `you`), so an
 ask for any of that person's names is theirs; an ask with no person id falls back to the names.
-`background` (what was tried, what happens if nobody answers) is optional; Z3 adds no stock
+`background` (what was tried, what happens if nobody answers) is optional; Mezze adds no stock
 `searched`, and zm refuses a thin card. zm
-sessions get no T3 prompt, so provider-zm puts the rule ahead of a session's first turn. Z3 links each ask to the thread whose agent asked, shows the open ones above that
+sessions get no T3 prompt, so provider-zm puts the rule ahead of a session's first turn. Mezze links each ask to the thread whose agent asked, shows the open ones above that
 thread's composer, and sends the answer back into the thread. That message says plainly when the
 person who answered is not the one the card was for (zm's `approver_person` against the ask's
 `owner_person`), or that a card for all owners was answered by whichever owner came first, so the
@@ -36,7 +36,7 @@ sees it.
 
 ## Sending the answer once
 
-The server looks at `zm ask ls` every 30 seconds, and at once after an answer given through Z3
+The server looks at `zm ask ls` every 30 seconds, and at once after an answer given through Mezze
 (desktop, web or phone). Each new answer goes through `ThreadManagementService.sendToThread` (the
 path `t3_thread_send` uses), steering a running turn or starting a new one, with the command id
 `server:zm-ask-answer:<ask id>`. The orchestrator's command receipt makes a resend a no-op, so a
@@ -48,13 +48,13 @@ sent.
 
 A reply in Team chat to an agent's report is `zm reply` to the session that posted. A live session
 reads it at its next turn. An ended one (and an automation run always has ended by then) never
-reads its mail, so when the session's thread is on this Z3, found the same way as an ask's, the
+reads its mail, so when the session's thread is on this installation, found the same way as an ask's, the
 reply also goes into that thread as a new turn, which resumes the agent
 ([reportReplies.ts](../../packages/zm-client/src/reportReplies.ts)). It is framed as Team chat
 data from the person about that report, under the command id `server:zm-report-reply:<reply id>`.
-A send that fails waits in `<home>/zm/report-replies.json` for the 30-second look. Z3 marks each
-report with whether this Z3 can resume its sender (`resume`), so the card says who reads a reply
-before it is written. A session that ran on another machine can only be resumed by Z3 there, and
+A send that fails waits in `<home>/zm/report-replies.json` for the 30-second look. Mezze marks each
+report with whether this installation can resume its sender (`resume`), so the card says who reads a reply
+before it is written. A session that ran on another machine can only be resumed by Mezze there, and
 the card says so.
 
 A person's post in a project's #agents is zm's announce (`zm send all --kind announce`): every
@@ -67,10 +67,10 @@ same path as a reply to a report (`replyTarget` in `teamChat.ts`).
 "Need more context" on a card (web and phone, a note is required) answers with zm's reserved
 `needs_context` decision: nothing is decided and nothing is written on the work item. The note is
 delivered into the asking thread once, as `SENT BACK, NOT DECIDED`, through the same send as an
-answer. The agent asks again with `decision_ask`'s `follows` set to the old ask's id: Z3 refuses an id that
+answer. The agent asks again with `decision_ask`'s `follows` set to the old ask's id: Mezze refuses an id that
 was not sent back, quotes the note at the start of the new card's `context` (leaving the quote out if zm
 refuses card text the person wrote, and telling the agent), and folds the id into the default topic so a
-retry of the re-ask finds itself. Z3's own asks (mirrored provider questions, lane suggestions) and asks
+retry of the re-ask finds itself. Mezze's own asks (mirrored provider questions, lane suggestions) and asks
 with an applied default do not offer the button.
 
 ## Provider questions
@@ -114,12 +114,12 @@ An agent that ends its turn on a question in chat ("Want me to start a lane on i
 and upstream's auto-settlement would put the thread away the moment the run completed, burying the
 question (zm-eakh.48). So when a top-level run completes, Haiku reads its last message
 (`closingPrompt` in `packages/zm-client/src/closingQuestions.ts`) and says whether it waits on the
-owner. Nothing is filed then: Z3's old card ("An agent stopped to ask you", with stock choices and a
+owner. Nothing is filed then: Mezze's old card ("An agent stopped to ask you", with stock choices and a
 recommendation taken from the agent's own lean) went to the owner at the end of every such turn and
 was mostly withdrawn minutes later (zm-eakh.54.5).
 
-Instead, once the delay passes (`Z3_CLOSING_CARD_DELAY`, a duration, default 10 minutes), Z3 looks
-for a card on the thread: an ask its agent filed, or Z3 linked to it, since the run began (Z3's
+Instead, once the delay passes (`Z3_CLOSING_CARD_DELAY`, a duration, default 10 minutes), Mezze looks
+for a card on the thread: an ask its agent filed, or Mezze linked to it, since the run began (Mezze's
 drafted cards for other questions do not count). If there
 is one, the question was filed and nothing more happens. If not, a second Haiku call
 (`closingDraftPrompt` in `closingDraft.ts`) reads the closing message and what the thread said after
@@ -127,7 +127,7 @@ it, and either says the owner already answered there, or writes a card: title, p
 question, 2 to 4 choices with pros and cons, and the choice the agent leaned toward (zm requires a
 recommendation; it decides nothing).
 
-Before filing, Z3 asks a third model whether only an owner may answer it (the owner judge,
+Before filing, Mezze asks a third model whether only an owner may answer it (the owner judge,
 `closingOwnerPrompt` in `closingOwner.ts`). It reads the question, the closing message, what the
 thread said after it, the drafted card, and the open and answered asks zm's similar-ask search
 (`zm ask similar`) finds for the card's question in the thread's project, and answers in a fixed
@@ -135,12 +135,10 @@ schema: `owner_only`, a `category`, `private`, `covered_by` and a `reason`. A ca
 owners' short list: a login or credential, spending money, contacting anyone
 outside the team or publishing, a legal or naming matter, an irreversible step on live systems, a
 product choice nobody has ruled on, anything a paying customer could feel, or one person's own
-private matter. On 2026-12-10 five drafted cards went to one owner in a day: two about changes that
-had already shipped, a "may I run the cleanup", a repeat of an open release decision and a setting
-the agent could choose.
+private matter.
 
 - **The agent's call** (`agent_decides`: may I proceed, should I merge, want me to, which of two
-  engineering options, retry or not, or anything an earlier answer covers) files no card. Z3 writes
+  engineering options, retry or not, or anything an earlier answer covers) files no card. Mezze writes
   `AGENT DECISION: <the choice the agent leaned toward>. <why>` on the work item the thread's session
   holds (never on one filed for the question), and a line in the thread either way; the line says
   so when that write failed. The agent is not
@@ -153,46 +151,46 @@ the agent could choose.
   (the judge failing, or the judge unsure), never because the model worded its reason differently.
 - **An open ask already asks it** (`covered_by`, which must be an open ask the search returned):
   nothing is filed. The work item the thread's session holds, if any, and the thread each get one
-  line, "already asked as <id>, not filed again", and the question ends there. Z3 does not join the
+  line, "already asked as <id>, not filed again", and the question ends there. Mezze does not join the
   open ask (`zm ask join`): an earlier version did, and two reviews in a row found its retry path
   broken, so it was cut.
-- **Otherwise** Z3 files the card for the project's owners (`--to owners`), so either owner can answer
+- **Otherwise** Mezze files the card for the project's owners (`--to owners`), so either owner can answer
   it; only a question the judge marks private to the thread's person goes to `me`.
 
-Z3 files it through `zm ask new`, so zm's card judge
+Mezze files it through `zm ask new`, so zm's card judge
 reads it like any card, on the work item the thread's session holds (zm read in the thread's folder,
 so a joined project's lease counts; with no live lease, the item the session last claimed), else the
-one bead the thread's first message names as `bd:<id>` when zm knows it, else a local work item Z3
-files with the question in the project zm maps the thread's folder to. Z3 passes the item's project
+one bead the thread's first message names as `bd:<id>` when zm knows it, else a local work item Mezze
+files with the question in the project zm maps the thread's folder to. Mezze passes the item's project
 to zm, so a folder zm maps to no project still files on a held bead. zm refuses a repeat only per
-work item and topic, so before drafting Z3 looks for the run's own card in both ask lists, whatever
+work item and topic, so before drafting Mezze looks for the run's own card in both ask lists, whatever
 item it is on: a try cut off after zm stored its card is followed and linked, not filed again, even
 when the owner answered it before the retry. The closing check
 also reads the thread's newest drafted card, open or answered, and says whether the run still waits
-on that same thing (`sameNeed`). If it does, Z3 files nothing new and says so in the thread: an agent
+on that same thing (`sameNeed`). If it does, Mezze files nothing new and says so in the thread: an agent
 ending each turn on "still waiting on your approval" once made six cards for one approval (zm-3n33).
 A different need gets its own card. A drafted card keeps the agent's wording, never carries an
 action, an applied default or a deadline, and when the approval is given somewhere else (inside a
 product, say) it names where and copies the link, with choices that do not read as approving it.
 The session carrying on meanwhile, in that run or new ones, does not stop it. Once the card is
 filed, people often answer in the thread instead: each later run that finishes while the card is
-open gets the drafter's same answered check, and on a yes Z3 withdraws the card, with any open copy
+open gets the drafter's same answered check, and on a yes Mezze withdraws the card, with any open copy
 of the same run's card, and says so in the thread.
 
-The agent gets no notice. Every provider takes text from Z3 only as a user turn, and a nudge typed
-into the thread would read as the owner telling it to go on, so Z3 sends none and the drafted card is
+The agent gets no notice. Every provider takes text from Mezze only as a user turn, and a nudge typed
+into the thread would read as the owner telling it to go on, so Mezze sends none and the drafted card is
 the path. A future provider channel for harness notices would offer the agent one thing only: file a
 proper card.
 
 Each step writes one line into the run's transcript, for the person and never sent to the agent: the
-card Z3 filed (with zm's own note, such as a card held for its judge), a draft that could not be filed
+card Mezze filed (with zm's own note, such as a card held for its judge), a draft that could not be filed
 and why, or a drafted card withdrawn unanswered. A draft zm refuses, or one the model cannot write,
 is tried again with zm's reasons, backing off to every 30 minutes for six tries, then every six
 hours; it is never dropped while zm is there. With no zm on the machine, or no work item and a folder
 no zm project takes, a due draft ends with a line in the thread instead (the latter names the fix),
 since no retry can file it. A drafted card is the closing question above the composer, with its
 choices and a Clear. zm lists only its newest asks, and a joined project's only from its folder, so
-a card Z3 follows or linked that is off the list is looked up by id in the thread's folder; one zm
+a card Mezze follows or linked that is off the list is looked up by id in the thread's folder; one zm
 cannot show keeps holding, and its answer is still sent to the thread.
 
 The thread does not auto-settle until the run is checked, while a question waits for its card, and while
@@ -216,5 +214,5 @@ words a regex could rely on, and an end-of-turn flag would depend on the same ag
 failed. All three prompts have evals (`evals/zm-closing-check`, `evals/zm-closing-draft`, `evals/zm-closing-owner`).
 `Z3_CLOSING_QUESTIONS` names another Claude model for all three, or `off` turns the check, the drafted
 cards and the hold off. If Claude is unavailable, each step can use GPT-6 Luna on an enabled Codex
-account. If both calls fail, Z3 keeps the thread in the list and retries. Runs that completed before the store began
+account. If both calls fail, Mezze keeps the thread in the list and retries. Runs that completed before the store began
 (`<home>/zm/closing-questions.json`) never hold.

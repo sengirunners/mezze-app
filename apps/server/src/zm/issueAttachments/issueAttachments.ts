@@ -60,7 +60,10 @@ export const signIssueAttachmentUrls = Effect.fn("zm.issueAttachments.sign")(fun
     Effect.mapError(
       () =>
         // oxlint-disable-next-line t3code/require-error-cause -- ZmError goes to clients, and the cause would quote zm's raw output.
-        new ZmError({ reason: "command_failed", message: "Z3 could not sign attachment links." }),
+        new ZmError({
+          reason: "command_failed",
+          message: "Mezze could not sign attachment links.",
+        }),
     ),
   );
 });

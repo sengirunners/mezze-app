@@ -35,7 +35,7 @@ describe("doorPlan", () => {
       removes: [],
     },
     {
-      name: "names a Z3 task id the way zm accepts, and leaves its entry once made",
+      name: "names a Mezze task id the way zm accepts, and leaves its entry once made",
       tasks: [want("scheduled-task:a")],
       door: [
         entry("scheduled-task.a", `${ORIGIN}${hook("scheduled-task:a")}`, "Task scheduled-task:a"),
@@ -45,7 +45,7 @@ describe("doorPlan", () => {
       removes: [],
     },
     {
-      name: "puts again and rotates the public URL after Z3 rotates the task's token",
+      name: "puts again and rotates the public URL after Mezze rotates the task's token",
       tasks: [want("a", { webhookPath: hook("a", "new") })],
       door: [entry("a")],
       puts: [{ task: "a", target: `${ORIGIN}${hook("a", "new")}`, label: "Task a" }],
@@ -101,7 +101,7 @@ describe("doorPlan", () => {
       removes: [],
     },
     {
-      name: "an opted-in dev server never removes an entry aimed at another Z3 server",
+      name: "an opted-in dev server never removes an entry aimed at another Mezze server",
       owns: "origin" as const,
       tasks: [],
       door: [entry("a", `http://127.0.0.1:41234${hook("a")}`)],

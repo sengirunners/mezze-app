@@ -141,7 +141,7 @@ export const makeAskThreads = Effect.fn("zm.makeAskThreads")(function* (
   const decode = Schema.decodeUnknownEffect(Schema.fromJsonString(AskThreadStore));
   const encode = Schema.encodeEffect(Schema.fromJsonString(AskThreadStore));
   const fileError = (cause: { readonly message: string }) =>
-    new ZmError({ reason: "command_failed", message: `Z3's ask link file: ${cause.message}` });
+    new ZmError({ reason: "command_failed", message: `Mezze's ask link file: ${cause.message}` });
   // A missing projection can appear on a later poll.
   const retryAfter = new Map<string, number>();
   const threadBySession = new Map<string, string>();

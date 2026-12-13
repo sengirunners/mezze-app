@@ -19,7 +19,7 @@ const tokens = (count: number) => `${count.toLocaleString()} tokens`;
 
 function ownWindowLine(own: ZmOwnCompactionWindow): string {
   if (own.source === "disabled") {
-    return `Automatic compaction is off in your own ${own.where ?? "environment or Claude settings"}, so Z3's budget does not apply.`;
+    return `Automatic compaction is off in your own ${own.where ?? "environment or Claude settings"}, so Mezze's budget does not apply.`;
   }
   const from =
     own.source === "serverEnvironment"
@@ -30,10 +30,10 @@ function ownWindowLine(own: ZmOwnCompactionWindow): string {
           ? `${own.where ?? "--settings"} in the launch arguments`
           : (own.where ?? "your Claude settings");
   if (own.models !== undefined) {
-    return `Your own window for ${own.models.join(", ")} from ${from} is in force for those models; others use Z3's budget.`;
+    return `Your own window for ${own.models.join(", ")} from ${from} is in force for those models; others use Mezze's budget.`;
   }
   const size = own.tokens === undefined ? "Your own window" : `Your own ${tokens(own.tokens)}`;
-  return `${size} from ${from} is in force instead of Z3's budget.`;
+  return `${size} from ${from} is in force instead of Mezze's budget.`;
 }
 
 /**
@@ -74,7 +74,7 @@ export function ZmCompactionSection(props: {
             : !own.isSuccess
               ? null
               : own.data === null
-                ? `Z3's budget: new sessions compact as their context nears ${tokens(setting.tokens)}; a model with a smaller window keeps its own. A project's own .claude settings can still set a window.`
+                ? `Mezze's budget: new sessions compact as their context nears ${tokens(setting.tokens)}; a model with a smaller window keeps its own. A project's own .claude settings can still set a window.`
                 : ownWindowLine(own.data);
   if (line === null) return null;
 

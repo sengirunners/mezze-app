@@ -27,7 +27,7 @@ import { formatRelativeTimeLabel } from "~/timestampFormat";
 import { zmDoorDeliveries, zmDoorRotate, zmDoorSetOn, zmDoorStatus } from "./state";
 
 const STATE_NOTE: Partial<Record<ZmDoorStatus["state"], string>> = {
-  "zm-unreachable": "Z3 can't reach zm on this Mac.",
+  "zm-unreachable": "Mezze can't reach zm on this Mac.",
   unavailable: "Your zm home hasn't opened its door yet, so tasks can't get a public URL.",
   unsupported: "This zm version has no door. Update zm.",
   "no-project": "This Mac isn't in a zm team project, so there is no zm home to give tasks a URL.",

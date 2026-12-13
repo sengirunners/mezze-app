@@ -29,11 +29,11 @@ import { loopbackUrlHostForAddress } from "../../startupAccess.ts";
 import { ZmHomeClaim } from "../automations/HomeClaim.ts";
 
 const NO_PROJECT = "This Mac isn't in a zm team project.";
-const UNREACHABLE = "Z3 can't reach zm on this Mac.";
+const UNREACHABLE = "Mezze can't reach zm on this Mac.";
 const REFUSED = "Your zm home's door isn't available right now.";
 const DEV_SERVER = "This is a development server; it can't switch the door.";
 const DEV_SERVER_ROTATE = "This is a development server; it can't rotate door URLs.";
-const NOT_HOME = "This Z3 doesn't hold the automations home, so it can't change the door.";
+const NOT_HOME = "This Mezze doesn't hold the automations home, so it can't change the door.";
 const TICK = Duration.minutes(10);
 
 const wants = (tasks: ReadonlyArray<ScheduledTask>): ReadonlyArray<ZmDoorWant> =>
@@ -155,7 +155,7 @@ export const makeWith = Effect.fn("zm.door.make")(function* (zm: ReturnType<type
         Effect.withSpan("zm.door.reconcile"),
         // zm's refusal could quote a target; log only that it failed.
         Effect.catch((error) =>
-          Effect.logWarning("Z3 door: could not sync webhook tasks", {
+          Effect.logWarning("Mezze door: could not sync webhook tasks", {
             reason: "reason" in error ? error.reason : error._tag,
           }),
         ),

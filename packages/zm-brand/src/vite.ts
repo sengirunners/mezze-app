@@ -1,6 +1,7 @@
 import type { Plugin } from "vite-plus";
 
 import { loadRepoEnv } from "../../../scripts/lib/public-config.ts";
+import { BrandEdits } from "./brand-map.ts";
 import { identityDefine } from "./build.ts";
 import { rebrandSource } from "./source.ts";
 import { isBrandedFile, rebrandText } from "./text.ts";
@@ -25,8 +26,9 @@ export function z3BrandVitePlugin(): Plugin {
       handler(code, id) {
         const file = id.split("?", 1)[0]!;
         if (!SOURCE_FILE.test(file) || !isBrandedFile(file)) return null;
-        const next = rebrandSource(code, file);
-        return next === null ? null : { code: next, map: null };
+        const edits = new BrandEdits();
+        const next = rebrandSource(code, file, undefined, edits.record);
+        return next === null ? null : { code: next, map: edits.moduleMap(file, code, next) };
       },
     },
     transformIndexHtml(html) {

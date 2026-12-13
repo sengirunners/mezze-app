@@ -66,7 +66,7 @@ function HandPart(props: {
   if (state === "elsewhere") {
     return (
       <p className="text-muted-foreground text-xs">
-        Answered on another device ({ask.decision?.approver ?? "another key"}); start it in Z3
+        Answered on another device ({ask.decision?.approver ?? "another key"}); start it in Mezze
         there.
       </p>
     );

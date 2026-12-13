@@ -217,7 +217,7 @@ export const wormPlugin: DesktopPlugin = {
     if (!supportsWalks(cli)) {
       return {
         ready: false,
-        reason: "This Worm is too old to record from Z3. Update Worm, then try again.",
+        reason: "This Worm is too old to record from Mezze. Update Worm, then try again.",
       };
     }
     return { ready: true };

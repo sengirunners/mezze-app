@@ -93,7 +93,7 @@ describe("buildDeskJobs", () => {
     expect(Object.keys(built.jobs[0]?.blocks ?? {})).toEqual(["good"]);
     expect(built.unreadable).toBe(3);
     expect(deskNotes(desk([]), built)).toEqual([
-      "3 runs or blocks were left out: this version of Z3 can't read them.",
+      "3 runs or blocks were left out: this version of Mezze can't read them.",
     ]);
   });
 
@@ -284,7 +284,7 @@ describe("desk header and titles", () => {
     expect(noRun.map((entry) => entry.name)).toEqual(["no-post-time", "null-time"]);
   });
 
-  it("keeps a job whose runs this Z3 could not read out of the no-run fold", () => {
+  it("keeps a job whose runs this Mezze could not read out of the no-run fold", () => {
     const jobs = built([job("unreadable", { runs: [{ id: "bad", status: "failed" }] })]);
     const { attention, noRun } = splitJobsForFold(jobs);
     expect(noRun).toEqual([]);
@@ -297,7 +297,7 @@ describe("desk header and titles", () => {
     expect(blank.lastRunAt).toBeNull();
     expect(noRunsListedText(blank)).toBe("No run recorded.");
     expect(noRunsListedText({ ...blank, unreadableRuns: 1 })).toBe(
-      "Runs were sent that this Z3 can't read.",
+      "Runs were sent that this Mezze can't read.",
     );
     expect(noRunsListedText({ ...blank, lastRunAt: "2026-11-17T09:00:00Z" })).toBe(
       "Its machine reports a run; none is listed here.",

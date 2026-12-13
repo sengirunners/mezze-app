@@ -159,7 +159,7 @@ export function useAskActions(
 export function ZmSignInOnMac(props: { readonly onCheckAgain: () => void }) {
   return (
     <ZmPlainError
-      sentence="To answer here, sign in with GitHub in Z3 on your Mac."
+      sentence="To answer here, sign in with GitHub in Mezze on your Mac."
       actionLabel="Check again"
       onAction={props.onCheckAgain}
     />
@@ -312,7 +312,7 @@ export function ZmAskCard(props: {
   const unreachable: ZmChooseResult = {
     _tag: "refused",
     problem: {
-      message: `Z3 can't reach ${props.route.answer.label} right now. Try again in a minute.`,
+      message: `Mezze can't reach ${props.route.answer.label} right now. Try again in a minute.`,
       action: "retry",
     },
   };
@@ -455,7 +455,7 @@ export function ZmAskCard(props: {
       : approver.data === null
         ? {
             key: lockedKey,
-            line: `This choice runs a command, so it waits for Z3's key on ${props.route.answer.label}, which Z3 can't read right now.`,
+            line: `This choice runs a command, so it waits for Mezze's key on ${props.route.answer.label}, which Mezze can't read right now.`,
             retry: true,
           }
         : lockedRoute?.kind === "sign-in"
@@ -673,8 +673,8 @@ export function ZmAskCard(props: {
             />
           ) : canRelease && keyRead && approver.data === null ? (
             <Text textRole="footnote" className="text-foreground-muted">
-              Z3 can't read its key on the Mac right now, so it can't release this card. Try again
-              in a minute, or release it on zm's Decisions page.
+              Mezze can't read its key on the Mac right now, so it can't release this card. Try
+              again in a minute, or release it on zm's Decisions page.
             </Text>
           ) : releaseAt?.kind === "sign-in" ? (
             <Text textRole="footnote" className="text-foreground-muted">
@@ -827,12 +827,12 @@ export function ZmAskCard(props: {
               ) : null}
               {gate?.kind === "run" && decides && signedAs ? (
                 <Text textRole="footnote" className="text-foreground-muted">
-                  Answers as @{signedAs}, signed by Z3 on {props.route.answer.label}.
+                  Answers as @{signedAs}, signed by Mezze on {props.route.answer.label}.
                 </Text>
               ) : null}
               {gate?.kind === "run" && gate.secret ? (
                 <Text textRole="body" className="text-foreground">
-                  Send this secret from Z3 on a computer: the phone doesn't take secrets yet.
+                  Send this secret from Mezze on a computer: the phone doesn't take secrets yet.
                 </Text>
               ) : gate?.kind === "run" && card && gate.on !== locked?.key ? (
                 card.choices

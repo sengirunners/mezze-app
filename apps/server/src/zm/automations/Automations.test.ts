@@ -289,7 +289,7 @@ it.effect(
     }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
 
-it.effect("a run a restart cut short follows the turn Z3 continues it in", () =>
+it.effect("a run a restart cut short follows the turn Mezze continues it in", () =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     yield* insertTask(sql, { next: "2026-11-06T12:00:00.000Z" });
@@ -1407,7 +1407,7 @@ it.effect("cut-off fix agents count again 12 hours into an outage, and no new wi
 
 it.effect.each([
   {
-    owner: "Z3's own item",
+    owner: "Mezze's own item",
     title: "Automation: nightly triage",
     status: "open",
     moves: ["done", "open"],
@@ -1415,7 +1415,7 @@ it.effect.each([
   { owner: "a person's item", title: "Billing follow-ups", status: "open", moves: [] },
   { owner: "a held item", title: "Automation: nightly triage", status: "claimed", moves: [] },
 ])(
-  "$owner: Z3 closes its own once the job passes again, reopens it on a failure",
+  "$owner: Mezze closes its own once the job passes again, reopens it on a failure",
   ({ title, status, moves }) =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
@@ -1495,7 +1495,7 @@ it.effect("an owner item zm would not close is tried again later, and says close
   }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
 
-it.effect("a fix agent's FIXED on a job Z3 paused turns it back on and ends the pause", () =>
+it.effect("a fix agent's FIXED on a job Mezze paused turns it back on and ends the pause", () =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     yield* insertTask(sql, { next: "2026-11-06T12:00:00.000Z" });

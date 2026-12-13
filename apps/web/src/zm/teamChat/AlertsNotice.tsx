@@ -50,7 +50,8 @@ export function AlertsNotice() {
       ) : (
         <>
           <span className="min-w-0 flex-1">
-            New messages won't notify you in the background. Turns on Z3 notifications, threads too.
+            New messages won't notify you in the background. Turns on Mezze notifications, threads
+            too.
           </span>
           <Button size="xs" variant="outline" disabled={busy} onClick={() => void turnOn()}>
             Turn on

@@ -144,7 +144,7 @@ export async function startWormRun(
       toastManager.add({
         type: "warning",
         title: "Recording without suggestions",
-        description: "Z3 can't use the microphone to listen for work to start.",
+        description: "Mezze can't use the microphone to listen for work to start.",
       });
       return;
     }

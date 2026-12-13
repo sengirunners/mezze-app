@@ -138,7 +138,7 @@ export const AUTOMATION_PRESETS: ReadonlyArray<AutomationPreset> = [
     id: "email",
     label: "Email",
     description:
-      "An email to an address Cloudflare Email Routing sends to the Z3 email worker, which posts it here signed with the task's secret (docs/zm/automations.md).",
+      "An email to an address Cloudflare Email Routing sends to the Mezze email worker, which posts it here signed with the task's secret (docs/zm/automations.md).",
     action: "agent",
     signature: Z3_SIGNATURE,
     filters: [{ path: "body.messageId", op: "exists" }],

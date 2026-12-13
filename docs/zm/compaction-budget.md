@@ -1,17 +1,14 @@
 # Compaction budget
 
-Bead zm-eakh.16.58 ("build the automatic shortening", decided in Z3 on 2026-11-18). User guide:
-[docs/user/long-chats.md](../user/long-chats.md).
+Read the [long chat guide](../user/long-chats.md).
 
-Why: in one week on an owner's machine, Claude requests sent with more than 200,000 tokens of
-context were 52.9 percent of all tokens. Compacting Opus and Fable requests above 300,000 down to
-150,000 would have saved about 18 percent. Most of that context is cache reads by long-lived
-coordinator and lane threads that mostly wait and re-read.
+Long-running threads can repeatedly send the same context while waiting for work.
+A compaction budget limits how much history is carried into later turns.
 
 ## How it works
 
 The budget is upstream's per-instance **Auto-compact after** value (`ClaudeSettings.autoCompactWindow`),
-read differently: empty means Z3's 300,000 (`packages/zm-client/src/compactionBudget.ts`), `off`
+read differently: empty means Mezze's 300,000 (`packages/zm-client/src/compactionBudget.ts`), `off`
 means Claude's own window, and a number is applied the way upstream applies it (flag settings,
 which outrank the person's own files). Upstream's code never sees `off`: `zmClaudeCompactionOptions`
 turns it into upstream's empty value when the driver creates the adapter, and carries the budget
@@ -23,7 +20,7 @@ settings files and the environment) runs first. Only when it finds nothing of th
 `CLAUDE_CODE_AUTO_COMPACT_WINDOW` anywhere and no auto-compaction switch, does it fall back to the
 budget; the process then gets `CLAUDE_CODE_AUTO_COMPACT_WINDOW` in its environment. The process
 environment is the lowest place Claude reads that variable, so a settings file's `env` still
-replaces it, and Z3 never overwrites one the server or instance already passes. `--autocompact`
+replaces it, and Mezze never overwrites one the server or instance already passes. `--autocompact`
 in the instance's launch arguments, which the resolver does not read, turns the budget off for
 that instance. The live process remembers the window it got (`zmCompactionWindow`), and the
 context meter reports from it, so the meter and the process agree until the process closes.
@@ -39,14 +36,14 @@ Facts from Claude Code 2.1.327 and its docs (model-config, "Set the auto-compact
 variable outranks `/autocompact`, `--autocompact` and `autoCompactWindow`; values run from 100,000
 to 1,000,000; the window is capped at the model's context, so 300,000 changes nothing on a 200K
 model; Claude compacts about 33,000 tokens short of the window. `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`
-is a percentage of whatever window is in force and can only lower it; Z3 leaves it alone.
+is a percentage of whatever window is in force and can only lower it; Mezze leaves it alone.
 
 ## Where it applies
 
 Every Claude session ClaudeAdapterV2 opens: a person's thread, a delegated child and an automation
 run all open their process in the adapter's `openQuery`. Not covered, on purpose:
 
-- Z3's one-shots (`zm/claudeOneShot.ts`) and upstream's text generation are one request with no
+- Mezze's one-shots (`zm/claudeOneShot.ts`) and upstream's text generation are one request with no
   session, so they never compact.
 - Claude cloud runs run on Anthropic's machines, which compact as the conversation nears the limit.
 - zm sessions: the zm daemon starts the agent, and its create request carries no environment.
@@ -71,10 +68,10 @@ turns' thread index, never the message tables. One read per environment serves e
 and the header, refreshed each minute.
 
 A thread is marked when its context passes where its own session compacts (`autoCompactThreshold`,
-which only Claude under a window reports) or, without one, Z3's 300,000, so a thread on `off` or on
+which only Claude under a window reports) or, without one, Mezze's 300,000, so a thread on `off` or on
 another provider is held to the budget too: the mark is about what each message re-reads.
 
 ## Only a real session proves
 
-That a session Z3 starts actually compacts near the budget: open a long thread on a 1M-context
+That a session Mezze starts actually compacts near the budget: open a long thread on a 1M-context
 model with no window of your own and watch for its compaction near 267,000 tokens of context.

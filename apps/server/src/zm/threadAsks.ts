@@ -178,7 +178,7 @@ export const make = Effect.fn("zm.threadAsks.make")(function* () {
           Effect.fail(
             new ZmError({
               reason: "command_failed",
-              message: `This zm may be too old to address a card to \`me\`: update zm, then Z3 will ask again. zm said: ${error.message}`,
+              message: `This zm may be too old to address a card to \`me\`: update zm, then Mezze will ask again. zm said: ${error.message}`,
             }),
           ),
       }),

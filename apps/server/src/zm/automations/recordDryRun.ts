@@ -113,7 +113,7 @@ const holdOf = (task: ScheduledTask, row: MetaRow): AutomationHold =>
 
 const offWhy = (task: ScheduledTask, row: MetaRow) =>
   row.autoPausedAt !== null
-    ? "paused by Z3 after failures"
+    ? "paused by Mezze after failures"
     : task.schedule.type === "once" && task.lastRunAt !== null
       ? "one-time job that ran"
       : "turned off by a person";

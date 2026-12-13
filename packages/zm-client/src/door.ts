@@ -166,7 +166,7 @@ const decode =
           // oxlint-disable-next-line t3code/require-error-cause -- ZmError goes to clients, and the cause would quote zm's raw output.
           new ZmError({
             reason: "unexpected_output",
-            message: "zm's door answer is not what Z3 reads.",
+            message: "zm's door answer is not what Mezze reads.",
           }),
       ),
     );

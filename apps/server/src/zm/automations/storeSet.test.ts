@@ -62,7 +62,7 @@ it.layer(layer)("the store switch's writer", (it) => {
     }),
   );
 
-  it.effect("reads a damaged file as no choice, which keeps the store in Z3", () =>
+  it.effect("reads a damaged file as no choice, which keeps the store in Mezze", () =>
     Effect.gen(function* () {
       const config = yield* ServerConfig.ServerConfig;
       const path = yield* Path.Path;

@@ -55,7 +55,7 @@ export function ZmKeyGroupsSection(props: { environmentId: EnvironmentId }) {
     <FoldedSettingsSection
       id="zm-key-groups"
       title="API key pool"
-      description="Anthropic API keys shared as one pool, for jobs that call the API directly. You'd open it to add a key, retire one that ran out, or switch on Z3's one-shot calls."
+      description="Anthropic API keys shared as one pool, for jobs that call the API directly. You'd open it to add a key, retire one that ran out, or switch on Mezze's one-shot calls."
       summary={groups === null ? null : `${keyCount} ${keyCount === 1 ? "key" : "keys"}`}
     >
       <div className={ITEM_ROW_CLASSNAME}>
@@ -195,7 +195,7 @@ function KeyGroupBlock(props: {
       <div className={ITEM_ROW_CLASSNAME}>
         <div className={ITEM_ROW_INNER_CLASSNAME}>
           <div className="min-w-0 flex-1 space-y-1">
-            <h4 className="text-sm font-medium text-foreground">Use for Z3's one-shot calls</h4>
+            <h4 className="text-sm font-medium text-foreground">Use for Mezze's one-shot calls</h4>
             <p className="text-xs text-muted-foreground">
               Off by default. Live-lane suggestions and question reviews then call the API through
               this pool instead of your subscription. Agent sessions never use the pool, and with no
@@ -205,7 +205,7 @@ function KeyGroupBlock(props: {
           <Switch
             checked={view.oneShot}
             disabled={disabled || view.keys.length === 0}
-            aria-label="Use for Z3's one-shot calls"
+            aria-label="Use for Mezze's one-shot calls"
             onCheckedChange={(checked) =>
               void run(() =>
                 setOneShot({ environmentId, input: { group, enabled: Boolean(checked) } }),

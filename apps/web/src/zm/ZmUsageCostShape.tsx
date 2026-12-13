@@ -166,7 +166,7 @@ function TopSessions(props: {
       <p className="text-xs text-muted-foreground">
         A session's cost includes its subagents. Peak context is the main agent's largest request. A
         session links to the thread it is the current session of, in any connected environment;
-        sessions Z3 did not start, or that a rollback or /clear replaced, show their id.
+        sessions Mezze did not start, or that a rollback or /clear replaced, show their id.
       </p>
     </div>
   );

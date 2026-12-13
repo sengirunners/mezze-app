@@ -175,7 +175,7 @@ export function questionAsk(
   const recommended = options.findIndex((option) => RECOMMENDED.test(option.label));
   const more = question.options.length - options.length;
   const notes = [
-    "An agent in a Z3 thread stopped to ask this with its own question tool and waits for the answer. Answer here or in the thread.",
+    "An agent in a Mezze thread stopped to ask this with its own question tool and waits for the answer. Answer here or in the thread.",
     ...(plain
       ? []
       : more > 0
@@ -203,7 +203,7 @@ export function questionAsk(
       recommended >= 0
         ? "The agent marked this as its recommendation."
         : "The agent did not say which it prefers, so the first choice is the default.",
-    searched: "Z3 copied the agent's question from its thread unchanged.",
+    searched: "Mezze copied the agent's question from its thread unchanged.",
     ...(background && !plain ? { background: line(background) } : {}),
   };
 }
@@ -240,7 +240,7 @@ const reviewBackground = (review: QuestionReview) =>
 
 /** The thread's answer when every reviewer agreed: the recommendation, and why. */
 const reviewedAnswer = (review: QuestionReview) =>
-  `${review.recommended} (Z3 answered with the agent's recommendation after two adversarial reviews agreed. ${reasonsText(review)})`;
+  `${review.recommended} (Mezze answered with the agent's recommendation after two adversarial reviews agreed. ${reasonsText(review)})`;
 
 /** The answer a decided ask gives its question: the chosen option's label, and any note. */
 export function questionAnswer(labels: ReadonlyArray<string>, ask: ZmAsk): string | undefined {
@@ -272,7 +272,10 @@ export const makeProviderQuestions = Effect.fn("zm.makeProviderQuestions")(funct
   const decode = Schema.decodeUnknownEffect(Schema.fromJsonString(Store));
   const encode = Schema.encodeEffect(Schema.fromJsonString(Store));
   const fileError = (cause: { readonly message: string }) =>
-    new ZmError({ reason: "command_failed", message: `Z3's question link file: ${cause.message}` });
+    new ZmError({
+      reason: "command_failed",
+      message: `Mezze's question link file: ${cause.message}`,
+    });
   let threadByAsk = new Map<string, string>();
 
   const load = Effect.fn("zm.providerQuestions.load")(function* () {
@@ -422,7 +425,7 @@ export const makeProviderQuestions = Effect.fn("zm.makeProviderQuestions")(funct
           const text = `AGENT DECISION: ${reviews
             .map(
               (review) =>
-                `Z3 answered the agent's question "${line(review.question.question)}" with its recommendation, ${review.recommended}, after two adversarial reviews agreed. ${reasonsText(review)}`,
+                `Mezze answered the agent's question "${line(review.question.question)}" with its recommendation, ${review.recommended}, after two adversarial reviews agreed. ${reasonsText(review)}`,
             )
             .join(" ")}`;
           yield* options.recordDecision({ threadId: pending.threadId, text }).pipe(

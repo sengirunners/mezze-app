@@ -104,7 +104,7 @@ const command = (dbg: Debugger, method: string, params: Record<string, unknown> 
 function guestFor(webContentsId: number, sender: number): Electron.WebContents {
   const guest = Electron.webContents.fromId(webContentsId);
   if (!guest || guest.isDestroyed() || guest.getType() !== "webview") {
-    throw new Error("Z3 couldn't find this page. Reload the tab and try again.");
+    throw new Error("Mezze couldn't find this page. Reload the tab and try again.");
   }
   if (guest.hostWebContents?.id !== sender) {
     throw new Error("This page belongs to another window.");
@@ -120,7 +120,7 @@ export async function startWalk(input: {
 }): Promise<{ walkId: string; dir: string; startedAt: number; evidence: boolean }> {
   const guest = guestFor(input.webContentsId, input.sender);
   const host = Electron.webContents.fromId(input.sender);
-  if (!host) throw new Error("Z3's window closed.");
+  if (!host) throw new Error("Mezze's window closed.");
   for (const walk of walks.values()) {
     if (walk.guest === guest && walk.collecting) throw new Error("This tab is already walking.");
   }
@@ -538,7 +538,7 @@ async function prepare(
 export const isWalkDir = (dir: string) => knownDirs.has(dir);
 
 export async function openWalk(dir: string, what: "report" | "folder") {
-  if (!isWalkDir(dir)) throw new Error("Z3 didn't make that walk.");
+  if (!isWalkDir(dir)) throw new Error("Mezze didn't make that walk.");
   if (what === "folder") {
     Electron.shell.showItemInFolder(NodePath.join(dir, "index.md"));
     return;

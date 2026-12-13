@@ -1293,7 +1293,7 @@ function AskItem(props: {
   const unreachable: ZmChooseResult = {
     _tag: "refused",
     problem: {
-      message: `Z3 can't reach ${ctx.answer.label} right now. Try again in a minute.`,
+      message: `Mezze can't reach ${ctx.answer.label} right now. Try again in a minute.`,
       action: "retry",
     },
   };
@@ -1764,8 +1764,8 @@ function AskItem(props: {
                   />
                 ) : (
                   <p className="text-sm">
-                    This card doesn't name a machine and a label Z3 can send a secret to, so nothing
-                    can be sent from it. Ask the asker to file it again.
+                    This card doesn't name a machine and a label Mezze can send a secret to, so
+                    nothing can be sent from it. Ask the asker to file it again.
                   </p>
                 )
               }
@@ -1845,7 +1845,7 @@ function AskItem(props: {
               machine={undefined}
               reason="none"
               line={() =>
-                `zm doesn't know this Z3 is you yet. Sign in with GitHub to answer ${project ?? "this project"}'s cards here.`
+                `zm doesn't know this Mezze is you yet. Sign in with GitHub to answer ${project ?? "this project"}'s cards here.`
               }
               readError={null}
               onCheck={props.onRefresh}
@@ -2131,7 +2131,7 @@ function WorkItem(props: { row: TriageRow & { kind: "work" }; ctx: ItemContext }
                       input: {
                         action: "close",
                         id: id!,
-                        reason: `Done: ${who} marked it done in Z3.`,
+                        reason: `Done: ${who} marked it done in Mezze.`,
                       },
                     }).then((result) => result._tag === "Success"),
                   )
@@ -2152,7 +2152,10 @@ function WorkItem(props: { row: TriageRow & { kind: "work" }; ctx: ItemContext }
                     run("Decided", async () => {
                       const posted = await comment({
                         environmentId: ctx.environmentId,
-                        input: { workId: work.id, body: `OWNER DECISION (${who}, in Z3): ${text}` },
+                        input: {
+                          workId: work.id,
+                          body: `OWNER DECISION (${who}, in Mezze): ${text}`,
+                        },
                       });
                       return posted._tag === "Success" && (await handBack(["ruled"]));
                     })
@@ -2432,7 +2435,7 @@ function ZmDecisionsPanel(props: RightPanelExtensionContentProps) {
 function StableDecisionsPage(props: { readonly url: string | undefined }) {
   return (
     <p className="rounded-md border px-3 py-2 text-muted-foreground text-xs">
-      This page works only while this Mac runs Z3.{" "}
+      This page works only while this Mac runs Mezze.{" "}
       {props.url ? (
         <a className="underline" href={props.url} target="_blank" rel="noreferrer noopener">
           Use zm's Decisions page instead

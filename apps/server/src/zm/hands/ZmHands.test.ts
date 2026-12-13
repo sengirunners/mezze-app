@@ -98,7 +98,7 @@ describe("hand start", () => {
       assert.isTrue(launch.initialMessage!.text.endsWith(`Brief:\n\n${brief}`));
       assert.include(launch.initialMessage!.text, "zm work comment bd:zm-1 'STEP <n> DONE");
       assert.deepStrictEqual(comments, [
-        "HAND STARTED on macbook-pro-2: thread 'Fix zm updates' (Z3 abc123def456)",
+        "HAND STARTED on macbook-pro-2: thread 'Fix zm updates' (Mezze abc123def456)",
       ]);
     }),
   );
@@ -195,7 +195,7 @@ describe("hand start", () => {
       assert.strictEqual(launches[0]!.projectId, "p-recent");
       assert.include(
         launches[0]!.initialMessage!.text,
-        "No Z3 project here belongs to zm project potluck, so this thread runs in scratch",
+        "No Mezze project here belongs to zm project potluck, so this thread runs in scratch",
       );
     }),
   );

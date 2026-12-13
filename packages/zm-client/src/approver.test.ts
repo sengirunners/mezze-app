@@ -78,7 +78,7 @@ const boundAs = (publicKey: string, receipt = RECEIPT, approver = "key-dev-mac-0
   machine: "dev-mac",
 });
 
-describe("Z3's key", () => {
+describe("Mezze's key", () => {
   it.live("makes one key, signs the key sign-in, keeps the binding 0600, and decides with it", () =>
     Effect.gen(function* () {
       let row: unknown = { name: "key-dev-mac-0", state: "active", via: "login" };
@@ -253,12 +253,12 @@ describe("Z3's key", () => {
           fingerprint: "p256:0000000000000000",
         })
         .pipe(Effect.flip);
-      assert.include(foreign.message, "not Z3's key");
+      assert.include(foreign.message, "not Mezze's key");
       // An outcome naming another authority than the one the proof was signed for is not kept.
       const misrouted = yield* approver
         .bound("alpha", RECEIPT, boundAs(alpha.body.key, OTHER_RECEIPT, "key-x"))
         .pipe(Effect.flip);
-      assert.include(misrouted.message, "where Z3 signed in");
+      assert.include(misrouted.message, "where Mezze signed in");
       // One authority that can't be read leaves the other's binding readable.
       unreachable = true;
       const mixed = (yield* approver.status()).bindings!;

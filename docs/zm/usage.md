@@ -54,5 +54,5 @@ as the page's totals.
 - Each server sends the ten costliest sessions of each transcript directory, since the client drops
   directories another server owns; the page shows the ten costliest of what it keeps.
 - A top session links when a connected environment has a thread whose current provider thread is
-  that Claude session. Sessions Z3 did not start (a terminal, a farm lane) and sessions a `/clear`
+  that Claude session. Sessions Mezze did not start (a terminal, a farm lane) and sessions a `/clear`
   replaced show their id only.

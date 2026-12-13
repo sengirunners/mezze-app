@@ -22,8 +22,8 @@ export function startZmPasskeyNotice(): () => void {
     shownAt.set(origin, now);
     const id = toastManager.add({
       type: "warning",
-      title: "Passkeys don't work in Z3's browser yet",
-      description: `They need a signed Z3 build. Open ${host} in your default browser to sign in with a passkey.`,
+      title: "Passkeys don't work in Mezze's browser yet",
+      description: `They need a signed Mezze build. Open ${host} in your default browser to sign in with a passkey.`,
       actionProps: {
         children: "Open in browser",
         onClick: () => {

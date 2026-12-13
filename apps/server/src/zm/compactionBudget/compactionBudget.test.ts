@@ -133,7 +133,7 @@ const seedThreadTokens = Effect.fn("test.seedThreadTokens")(function* () {
   yield* thread("renamed", 0);
 });
 
-describe("Z3 compaction budget", () => {
+describe("Mezze compaction budget", () => {
   it.effect("counts each recent thread's week of turns and its active context", () =>
     Effect.gen(function* () {
       yield* TestClock.setTime(DateTime.toEpochMillis(NOW));

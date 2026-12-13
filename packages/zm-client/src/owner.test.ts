@@ -16,7 +16,7 @@ const err = (status: number, message: string) =>
 const decided = (data: unknown) =>
   [409, { error: { code: "conflict", message: `ask ${ASK} was already decided`, data } }] as const;
 
-describe("Z3 decides as the project's owner", () => {
+describe("Mezze decides as the project's owner", () => {
   it.live("reads the owner right, falling back to unknown on a zm without the read", () =>
     Effect.gen(function* () {
       yield* fakeZm((seen) => {
@@ -104,13 +104,13 @@ describe("Z3 decides as the project's owner", () => {
               },
             },
           ] as const,
-          "This choice runs a command, so it takes a signed answer: sign in with GitHub in Z3, or answer on your phone.",
+          "This choice runs a command, so it takes a signed answer: sign in with GitHub in Mezze, or answer on your phone.",
           "pair-key",
         ],
         [
           // zm from before the reason: the same refusal, said only in its fixed message.
-          err(403, "answer on a paired device or in Z3: this choice runs something"),
-          "This choice runs a command, so it takes a signed answer: sign in with GitHub in Z3, or answer on your phone.",
+          err(403, "answer on a paired device or in Mezze: this choice runs something"),
+          "This choice runs a command, so it takes a signed answer: sign in with GitHub in Mezze, or answer on your phone.",
           "pair-key",
         ],
         [err(409, "ask already decided"), "This ask was already decided.", "refresh"],
@@ -157,7 +157,7 @@ describe("Z3 decides as the project's owner", () => {
       // A 503 is sent again first (approver.test.ts); this is what the card says once it gives up.
       const [status, body] = err(503, "authority unreachable");
       assert.include(chooseProblem({ status, body }, "dev-05"), {
-        message: "Z3 can't reach zm on dev-05 right now. Try again in a minute.",
+        message: "Mezze can't reach zm on dev-05 right now. Try again in a minute.",
         action: "retry",
       });
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
@@ -192,7 +192,7 @@ describe("Z3 decides as the project's owner", () => {
         [err(404, "no such ask"), "This ask is gone. It may have been withdrawn.", "refresh"],
         [
           err(503, "authority unreachable"),
-          "Z3 can't reach zm on dev-05 right now. Try again in a minute.",
+          "Mezze can't reach zm on dev-05 right now. Try again in a minute.",
           "retry",
         ],
         [err(500, "boom"), "zm couldn't undo that. Try again.", "retry"],
@@ -399,101 +399,108 @@ describe("Z3 decides as the project's owner", () => {
       assert.strictEqual((yield* owner.githubWait("L9"))._tag, "refused");
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
-  it.live("signs Z3's key in with GitHub, and one sign-in answers a card that runs something", () =>
-    Effect.gen(function* () {
-      let approved = false;
-      let sentKey = "";
-      const zm = yield* fakeZm((seen) => {
-        if (seen.url === "/v0/receipts/key?project=alpha") {
-          return [200, { key_id: "zm:a1ab45d9748defdf" }];
-        }
-        if (seen.url === "/v0/login/github/start?project=alpha") {
-          sentKey = seen.body.key;
-          return [
-            200,
-            {
-              id: "L1",
-              secret: "s3cret",
-              user_code: "WDJB-MJHT",
-              verification_uri: "https://github.com/login/device",
-              expires: "2999-01-01T00:00:00Z",
-              authority: "auth-box",
-            },
-          ];
-        }
-        if (seen.url === "/v0/login/github/L1?project=alpha") {
-          return approved
-            ? [
-                200,
-                {
-                  key: {
-                    approver: "key-dev-mac-0",
-                    fingerprint: keyFingerprint(sentKey),
-                    state: "active",
-                    receipt_key: "zm:a1ab45d9748defdf",
-                    account: "github:1001",
-                    login: "octo-person",
-                    machine: "dev-mac",
+  it.live(
+    "signs Mezze's key in with GitHub, and one sign-in answers a card that runs something",
+    () =>
+      Effect.gen(function* () {
+        let approved = false;
+        let sentKey = "";
+        const zm = yield* fakeZm((seen) => {
+          if (seen.url === "/v0/receipts/key?project=alpha") {
+            return [200, { key_id: "zm:a1ab45d9748defdf" }];
+          }
+          if (seen.url === "/v0/login/github/start?project=alpha") {
+            sentKey = seen.body.key;
+            return [
+              200,
+              {
+                id: "L1",
+                secret: "s3cret",
+                user_code: "WDJB-MJHT",
+                verification_uri: "https://github.com/login/device",
+                expires: "2999-01-01T00:00:00Z",
+                authority: "auth-box",
+              },
+            ];
+          }
+          if (seen.url === "/v0/login/github/L1?project=alpha") {
+            return approved
+              ? [
+                  200,
+                  {
+                    key: {
+                      approver: "key-dev-mac-0",
+                      fingerprint: keyFingerprint(sentKey),
+                      state: "active",
+                      receipt_key: "zm:a1ab45d9748defdf",
+                      account: "github:1001",
+                      login: "octo-person",
+                      machine: "dev-mac",
+                    },
                   },
-                },
-              ]
-            : [200, { pending: true }];
-        }
-        if (seen.url === `/v0/asks/${ASK}/answer?project=alpha`) {
-          return [200, { ask: ASK, decision: "a", approver: "key-dev-mac-0", method: "approver" }];
-        }
-        return err(404, "no route");
-      });
-      const approver = yield* makeApprover(NodePath.join(zm.dir, "z3home"));
-      const owner = makeOwner("dev-mac", approver);
+                ]
+              : [200, { pending: true }];
+          }
+          if (seen.url === `/v0/asks/${ASK}/answer?project=alpha`) {
+            return [
+              200,
+              { ask: ASK, decision: "a", approver: "key-dev-mac-0", method: "approver" },
+            ];
+          }
+          return err(404, "no route");
+        });
+        const approver = yield* makeApprover(NodePath.join(zm.dir, "z3home"));
+        const owner = makeOwner("dev-mac", approver);
 
-      const started = yield* owner.githubStart("alpha");
-      assert.deepStrictEqual(started, {
-        _tag: "started",
-        login: "L1",
-        userCode: "WDJB-MJHT",
-        verificationUri: "https://github.com/login/device",
-        bindsKey: true,
-        authority: "auth-box",
-      });
-      const start = zm.seen.find((entry: Seen) => entry.url.startsWith("/v0/login/github/start"))!;
-      assert.strictEqual(start.body.purpose, "key");
-      assert.containsAllKeys(start.body, ["key", "device", "install", "nonce", "time", "proof"]);
+        const started = yield* owner.githubStart("alpha");
+        assert.deepStrictEqual(started, {
+          _tag: "started",
+          login: "L1",
+          userCode: "WDJB-MJHT",
+          verificationUri: "https://github.com/login/device",
+          bindsKey: true,
+          authority: "auth-box",
+        });
+        const start = zm.seen.find((entry: Seen) =>
+          entry.url.startsWith("/v0/login/github/start"),
+        )!;
+        assert.strictEqual(start.body.purpose, "key");
+        assert.containsAllKeys(start.body, ["key", "device", "install", "nonce", "time", "proof"]);
 
-      assert.deepStrictEqual(yield* owner.githubWait("L1"), { _tag: "pending" });
-      approved = true;
-      assert.deepStrictEqual(yield* owner.githubWait("L1"), {
-        _tag: "linked",
-        github: "octo-person",
-        key: {
-          approver: "key-dev-mac-0",
-          fingerprint: keyFingerprint(start.body.key),
-          machine: "dev-mac",
-        },
-      });
+        assert.deepStrictEqual(yield* owner.githubWait("L1"), { _tag: "pending" });
+        approved = true;
+        assert.deepStrictEqual(yield* owner.githubWait("L1"), {
+          _tag: "linked",
+          github: "octo-person",
+          key: {
+            approver: "key-dev-mac-0",
+            fingerprint: keyFingerprint(start.body.key),
+            machine: "dev-mac",
+          },
+        });
 
-      // The binding is kept: the next answer is one signed request, no pairing, no confirm.
-      const before = zm.seen.length;
-      const decided = yield* approver.decide({
-        id: ASK,
-        project: "alpha",
-        projectId: "01M67TDT7RA24PC1JXTSW01VEC",
-        cardSha256: "a".repeat(64),
-        receiptKey: "zm:a1ab45d9748defdf",
-        decision: "a",
-      });
-      assert.strictEqual(decided.approver, "key-dev-mac-0");
-      assert.strictEqual(zm.seen.length, before + 1);
+        // The binding is kept: the next answer is one signed request, no pairing, no confirm.
+        const before = zm.seen.length;
+        const decided = yield* approver.decide({
+          id: ASK,
+          project: "alpha",
+          projectId: "01M67TDT7RA24PC1JXTSW01VEC",
+          cardSha256: "a".repeat(64),
+          receiptKey: "zm:a1ab45d9748defdf",
+          decision: "a",
+        });
+        assert.strictEqual(decided.approver, "key-dev-mac-0");
+        assert.strictEqual(zm.seen.length, before + 1);
 
-      // Four more sign-ins send the same key, so the authority's one-key-per-node rule leaves one.
-      for (let i = 0; i < 4; i++) yield* owner.githubStart("alpha");
-      const keys = new Set(
-        zm.seen
-          .filter((entry: Seen) => entry.url.startsWith("/v0/login/github/start"))
-          .map((entry: Seen) => entry.body.key),
-      );
-      assert.strictEqual(keys.size, 1);
-    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+        // Four more sign-ins send the same key, so the authority's one-key-per-node rule leaves one.
+        for (let i = 0; i < 4; i++) yield* owner.githubStart("alpha");
+        const keys = new Set(
+          zm.seen
+            .filter((entry: Seen) => entry.url.startsWith("/v0/login/github/start"))
+            .map((entry: Seen) => entry.body.key),
+        );
+        assert.strictEqual(keys.size, 1);
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   it.live("signs in as before at an authority without key sign-in", () =>
@@ -546,7 +553,7 @@ describe("Z3 decides as the project's owner", () => {
   );
 
   it.live(
-    "says when another sign-in on this machine replaced Z3's, and when this zm is too old",
+    "says when another sign-in on this machine replaced Mezze's, and when this zm is too old",
     () =>
       Effect.gen(function* () {
         let start: readonly [number, unknown] = [
@@ -591,7 +598,7 @@ describe("Z3 decides as the project's owner", () => {
         const old = yield* owner.githubStart("alpha");
         assert.strictEqual(
           old._tag === "refused" && old.problem.message,
-          "zm on dev-mac is too old to sign Z3's key in. Update zm on dev-mac, then sign in again.",
+          "zm on dev-mac is too old to sign Mezze's key in. Update zm on dev-mac, then sign in again.",
         );
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );

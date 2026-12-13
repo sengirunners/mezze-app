@@ -142,7 +142,7 @@ export const buildDeskJobs = (desk: ZmDesk): BuiltDesk => {
 
 /** Why a desk with no jobs is empty, in words: zm holds no automation records for it yet. */
 export const deskEmptyText = (project: string, slug: string) =>
-  `zm holds no jobs on the ${deskTitle(slug)} desk in ${project} yet. Jobs show here once their machine's Z3 keeps its automations in zm and a job's file says "desk: ${slug}".`;
+  `zm holds no jobs on the ${deskTitle(slug)} desk in ${project} yet. Jobs show here once their machine's Mezze keeps its automations in zm and a job's file says "desk: ${slug}".`;
 
 /** What the page leaves out, one plain line each. */
 export const deskNotes = (desk: ZmDesk, built: BuiltDesk): ReadonlyArray<string> => [
@@ -150,7 +150,7 @@ export const deskNotes = (desk: ZmDesk, built: BuiltDesk): ReadonlyArray<string>
   ...(built.unreadable === 0
     ? []
     : [
-        `${built.unreadable} ${built.unreadable === 1 ? "run or block was" : "runs or blocks were"} left out: this version of Z3 can't read ${built.unreadable === 1 ? "it" : "them"}.`,
+        `${built.unreadable} ${built.unreadable === 1 ? "run or block was" : "runs or blocks were"} left out: this version of Mezze can't read ${built.unreadable === 1 ? "it" : "them"}.`,
       ]),
 ];
 
@@ -223,7 +223,7 @@ export const noRunsListedText = (
   hasNoRunRecorded(job)
     ? "No run recorded."
     : job.unreadableRuns > 0
-      ? "Runs were sent that this Z3 can't read."
+      ? "Runs were sent that this Mezze can't read."
       : "Its machine reports a run; none is listed here.";
 
 /** What a job with no run recorded says in place of its run ticks. */

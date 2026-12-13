@@ -1,6 +1,6 @@
 # Live lanes
 
-While a worm or diatribe records, Z3 listens for work the person asks for and makes each piece a
+While a worm or diatribe records, Mezze listens for work the person asks for and makes each piece a
 zm ask on the thread's work item: the Decisions framework of [questions.md](questions.md), not a
 second card system. The asks show above the composer, in Decisions and on the
 phone. **Start** files the item in the thread's zm project and hands it to the farm; nothing is
@@ -13,7 +13,7 @@ filed or started without that answer.
 - **Worm: a second stream of the same microphone.** Worm records the microphone in its own
   process and transcribes it only after the stop (its walk status carries state, chapters and
   marks, no words), so its words come too late to act on while talking. The renderer opens its own
-  stream for the run's length instead; the operating system shares the device, and Z3 already has
+  stream for the run's length instead; the operating system shares the device, and Mezze already has
   the permission diatribes use. Getting live words from Worm would mean streaming transcription
   in another repo for the same result.
 - **Voice consent decides where audio goes.** Words are transcribed live on the environment chosen
@@ -31,7 +31,7 @@ filed or started without that answer.
 - The suggester is one `claude -p` call with no tools (`apps/server/src/zm/claudeOneShot.ts`, shared
   with the question reviewers), Haiku by default. `Z3_LANE_MODEL` names another model; `off` turns
   suggesting off. It runs on the person's Claude login, or through the API key pool when that
-  group's "Use for Z3's one-shot calls" switch is on ([key-groups.md](key-groups.md)). The thread's agent is not used: a turn per batch would pay for the thread's whole
+  group's one-shot calls switch is on ([key-groups.md](key-groups.md)). The thread's agent is not used: a turn per batch would pay for the thread's whole
   context each time and interrupt the work it is doing.
 - It returns at most three per batch, and none is the usual answer. It never repeats a title
   suggested in this recording or still open on the thread, and each ask's topic is a hash of the
@@ -62,7 +62,7 @@ its header says it is listening and offers **Suggest now**. Each suggestion has:
 
 The server keeps each lane ask's thread, folder and words in `<home>/zm/lane-asks.json`
 ([laneAsks.ts](../../packages/zm-client/src/laneAsks.ts)). The 30-second ask look, and every answer
-given in Z3, files asks answered Start elsewhere, adding the answer's note to the description. Filing
+given in Mezze, files asks answered Start elsewhere, adding the answer's note to the description. Filing
 runs `bd create <title> --description -` in the thread's worktree (else its project root), so zm's
 bd door files it in that folder's project, then `hub dispatch <id>`. Filing stands when `hub` is
 missing ("No farm on this machine") or refuses. An item is marked before `bd create`; one found

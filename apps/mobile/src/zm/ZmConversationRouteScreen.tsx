@@ -409,7 +409,7 @@ export function ZmNewMessageRouteScreen({
           </View>
           {mail.data === null && mail.failure !== null ? (
             <ZmPlainError
-              sentence="Z3 can't list your teammates right now. You can still type a name."
+              sentence="Mezze can't list your teammates right now. You can still type a name."
               actionLabel="Try again"
               onAction={mail.refresh}
             />
@@ -575,7 +575,7 @@ function Composer(props: {
   if (!props.may.everyone && !props.may.sender) {
     return (
       <Text textRole="footnote" className="pt-2 text-foreground-muted">
-        This phone can read Team chat but not send. Pair it again from Z3 on your Mac to send.
+        This phone can read Team chat but not send. Pair it again from Mezze on your Mac to send.
       </Text>
     );
   }
@@ -670,7 +670,7 @@ function Composer(props: {
         <ZmPlainError
           sentence={
             failure.detail === undefined
-              ? "Your message wasn't sent. Z3 can't reach zm right now."
+              ? "Your message wasn't sent. Mezze can't reach zm right now."
               : sendRefusal(failure.detail)
           }
           detail={failure.detail}

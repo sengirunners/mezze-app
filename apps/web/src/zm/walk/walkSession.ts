@@ -203,7 +203,7 @@ export async function startWalk(target: {
         type: "warning",
         title: "Recording without your voice",
         description:
-          "Z3 can't use the microphone. Allow it in System Settings → Privacy & Security → Microphone.",
+          "Mezze can't use the microphone. Allow it in System Settings → Privacy & Security → Microphone.",
       });
     }
   } catch (error) {

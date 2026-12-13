@@ -35,10 +35,10 @@ its output (text and files) into the thread's draft. Worm is the first one.
   reports each step (starting, recording, stopping, processing, ready or failed) and the folder;
   Stop runs `cap-cli walk stop <id>`.
 - **Diatribe** is the same with `--mode diatribe`: Worm records the screen and microphone, no
-  browser, and turns it into notes and action items. Z3 records no audio for it.
+  browser, and turns it into notes and action items. Mezze records no audio for it.
 - The button hides when Worm.app is missing, or says to update Worm when its CLI has no `walk`
   command. The retired ux-walk CLI is not used.
-- While a worm or diatribe records, Z3 can suggest work from what you say, as Decisions above the
+- While a worm or diatribe records, Mezze can suggest work from what you say, as Decisions above the
   composer that start it on a click ([live-lanes.md](live-lanes.md)).
 - Attached: `index.md`, each chapter's short timeline and brief, and as chosen the transcript, up to
   12 screenshots, and the video when under the attachment limit. Everything stays in the walk

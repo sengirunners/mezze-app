@@ -77,7 +77,7 @@ node apps/server/dist/bin.mjs # or run the server alone
 `vp run dist:desktop:dmg` makes an unsigned macOS disk image in `release/`. An unsigned build may
 need your operating system's "open anyway" step. macOS and Linux are the platforms we run; the
 Windows targets come from upstream and are not tested. `t3 update` and the background service
-do not apply to a server run this way; update it with `git pull` and a rebuild.
+do not apply to a server run this way; follow the [source update instructions](../../README.md#updates).
 
 ## Desktop app
 

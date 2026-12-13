@@ -77,7 +77,7 @@ export const readIssueAttachment = Effect.fn("zm.readIssueAttachment")(function*
               (acc, chunk) => {
                 const size = acc.size + chunk.length;
                 if (size > ATTACHMENT_MAX_BYTES) {
-                  return Effect.fail(failed("zm sent an attachment larger than Z3 shows."));
+                  return Effect.fail(failed("zm sent an attachment larger than Mezze shows."));
                 }
                 acc.parts.push(chunk);
                 return Effect.succeed({ size, parts: acc.parts });

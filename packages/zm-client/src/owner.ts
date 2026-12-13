@@ -145,7 +145,7 @@ const answeredProblem = (answer: SocketAnswer, fallback: string, detail: string)
 
 /** zm on `host` didn't answer: the card keeps its choices and says which machine to wait for. */
 const unreachable = (host: string, detail: string) =>
-  problem(`Z3 can't reach zm on ${host} right now. Try again in a minute.`, "retry", detail);
+  problem(`Mezze can't reach zm on ${host} right now. Try again in a minute.`, "retry", detail);
 
 /** zm's answer to a choose that did not record, in plain words. */
 export function chooseProblem(answer: SocketAnswer, host: string): ZmProblem {
@@ -156,7 +156,7 @@ export function chooseProblem(answer: SocketAnswer, host: string): ZmProblem {
   if (answer.status === 403 && signedOnly(answer)) {
     // The owner path is closed to a choice that runs something, owner or not (zm SPEC 16).
     return problem(
-      "This choice runs a command, so it takes a signed answer: sign in with GitHub in Z3, or answer on your phone.",
+      "This choice runs a command, so it takes a signed answer: sign in with GitHub in Mezze, or answer on your phone.",
       "pair-key",
       detail,
     );
@@ -242,7 +242,7 @@ export function loginProblem(answer: SocketAnswer, host: string = thisHost()): Z
   const detail = zmAnswerDetail(answer);
   if (answer.status === 403 && refusalReason(answer) === "member-too-old") {
     return problem(
-      `zm on ${host} is too old to sign Z3's key in. Update zm on ${host}, then sign in again.`,
+      `zm on ${host} is too old to sign Mezze's key in. Update zm on ${host}, then sign in again.`,
       undefined,
       detail,
     );
@@ -468,7 +468,7 @@ export function makeOwner(
       return {
         _tag: "refused",
         problem: problem(
-          "Z3 couldn't get its key ready to sign in. Try again.",
+          "Mezze couldn't get its key ready to sign in. Try again.",
           "retry",
           ready.failure.message,
         ),
@@ -592,7 +592,7 @@ export function makeOwner(
         return {
           _tag: "refused",
           problem: problem(
-            "Signed in, but Z3 couldn't keep its key. Sign in again.",
+            "Signed in, but Mezze couldn't keep its key. Sign in again.",
             "retry",
             saved.failure.message,
           ),

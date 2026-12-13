@@ -220,7 +220,7 @@ describe("reviewed provider questions", () => {
       assert.strictEqual(state.responses.length, 1);
       assert.match(
         state.responses[0]!.answers["Which database?"]!,
-        /^Postgres \(Recommended\) \(Z3 answered .*haiku agreed: prod runs it sonnet agreed/,
+        /^Postgres \(Recommended\) \(Mezze answered .*haiku agreed: prod runs it sonnet agreed/,
       );
       assert.strictEqual(state.decisions.length, 1);
       assert.match(state.decisions[0]!, /^AGENT DECISION: .*Postgres/);

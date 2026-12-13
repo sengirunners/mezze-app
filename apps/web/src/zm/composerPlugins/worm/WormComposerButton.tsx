@@ -155,7 +155,7 @@ function StartPanel(props: ComposerPluginProps & { onStarted: () => void }) {
       props.targetKey,
       {
         mode,
-        topic: mode === "worm" ? props.topic.trim() || "Z3 session" : "Diatribe",
+        topic: mode === "worm" ? props.topic.trim() || "Mezze session" : "Diatribe",
         url: mode === "worm" && url ? url : null,
         include: {
           transcript: prefs.transcript,

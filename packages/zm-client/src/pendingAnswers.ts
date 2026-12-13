@@ -99,7 +99,7 @@ export function createPendingAnswers<S>(options: {
       .commit()
       .catch((): PendingOutcome => ({
         kind: "failed",
-        problem: { message: "Z3 couldn't send that answer. Try again.", action: "retry" },
+        problem: { message: "Mezze couldn't send that answer. Try again.", action: "retry" },
       }))
       .then((outcome) => {
         if (byId.get(record.key) !== record) return;

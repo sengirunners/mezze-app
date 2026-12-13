@@ -207,7 +207,7 @@ describe("zm automation records", () => {
         body: {
           error: {
             message: "this call comes from inside agent session s-1",
-            hint: "start the home's Z3 server outside any agent session",
+            hint: "start the home's Mezze server outside any agent session",
           },
         },
       },
@@ -228,7 +228,7 @@ describe("zm automation records", () => {
             ["ZmAutomationNotFound", "automation not found", null],
             [
               "ZmError",
-              "this call comes from inside agent session s-1. start the home's Z3 server outside any agent session",
+              "this call comes from inside agent session s-1. start the home's Mezze server outside any agent session",
               403,
             ],
           ]);

@@ -103,7 +103,7 @@ export const list = Effect.fn("zm.cloudRuns.codexEnvironmentList.list")(function
   );
   const listed = decodeEnvironments(body);
   if (listed._tag === "None") {
-    return yield* refuse("ChatGPT's environment list is not laid out the way Z3 reads it.");
+    return yield* refuse("ChatGPT's environment list is not laid out the way Mezze reads it.");
   }
   return listed.value.slice(0, MOST_ENVIRONMENTS).map((environment): ListedEnvironment => ({
     id: environment.id,

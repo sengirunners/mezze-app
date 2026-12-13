@@ -432,7 +432,10 @@ export const makeApprover = Effect.fn("zm.makeApprover")(function* (home: string
   // Making the key and saving a binding read, change and write the one file.
   const fileLock = yield* Semaphore.make(1);
   const fileError = (cause: { readonly message: string }) =>
-    new ZmError({ reason: "command_failed", message: `Z3's approver key file: ${cause.message}` });
+    new ZmError({
+      reason: "command_failed",
+      message: `Mezze's approver key file: ${cause.message}`,
+    });
 
   const load = Effect.fn("zm.approver.load")(function* () {
     if (keyPath === undefined) return undefined;
@@ -648,14 +651,14 @@ export const makeApprover = Effect.fn("zm.makeApprover")(function* (home: string
         if (outcome.receipt_key !== receiptKey) {
           return yield* new ZmError({
             reason: "unexpected_output",
-            message: `zm bound the key at ${outcome.receipt_key}, not ${receiptKey}, where Z3 signed in.`,
+            message: `zm bound the key at ${outcome.receipt_key}, not ${receiptKey}, where Mezze signed in.`,
           });
         }
         const stored = yield* load();
         if (stored === undefined || stored.fingerprint !== outcome.fingerprint) {
           return yield* new ZmError({
             reason: "unexpected_output",
-            message: `zm bound key ${outcome.fingerprint}, which is not Z3's key.`,
+            message: `zm bound key ${outcome.fingerprint}, which is not Mezze's key.`,
           });
         }
         const binding: StoredBinding = {
@@ -681,7 +684,7 @@ export const makeApprover = Effect.fn("zm.makeApprover")(function* (home: string
     if (stored === undefined || binding === undefined) {
       return yield* new ZmError({
         reason: "command_failed",
-        message: "Z3's key isn't signed in at this project's zm. Sign in with GitHub first.",
+        message: "Mezze's key isn't signed in at this project's zm. Sign in with GitHub first.",
       });
     }
     const answer = yield* zmAnswerRequest(
@@ -740,7 +743,7 @@ export const makeApprover = Effect.fn("zm.makeApprover")(function* (home: string
     if (decoded === undefined || decoded._tag === "None") {
       return yield* new ZmError({
         reason: "command_failed",
-        message: `Z3 can't confirm its key with ${project}'s zm right now (${zmAnswerDetail(receipt)}). Try again in a minute.`,
+        message: `Mezze can't confirm its key with ${project}'s zm right now (${zmAnswerDetail(receipt)}). Try again in a minute.`,
       });
     }
     if (decoded.value.key_id !== receiptKey) return undefined;

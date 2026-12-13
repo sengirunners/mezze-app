@@ -66,7 +66,10 @@ export const makeReportReplies = Effect.fn("zm.makeReportReplies")(function* (
   const decode = Schema.decodeUnknownEffect(Schema.fromJsonString(ReplyStore));
   const encode = Schema.encodeEffect(Schema.fromJsonString(ReplyStore));
   const fileError = (cause: { readonly message: string }) =>
-    new ZmError({ reason: "command_failed", message: `Z3's report reply file: ${cause.message}` });
+    new ZmError({
+      reason: "command_failed",
+      message: `Mezze's report reply file: ${cause.message}`,
+    });
 
   const load = Effect.fn("zm.reportReplies.load")(function* () {
     if (!(yield* fs.exists(path))) return { v: 1 as const, pending: {} };
