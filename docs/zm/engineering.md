@@ -1,4 +1,4 @@
-# Engineering principles (Z3 fork)
+# Engineering principles (Mezze fork)
 
 Every agent working in this fork follows these, alongside upstream's AGENTS.md (which they agree with: the smallest model, no preserved complexity).
 

@@ -160,8 +160,8 @@ describe("sendSecret", () => {
             keys: { out: key("tofu-later") },
             want: {
               reason: "refused",
-              message: `zm reports dev-01's key as "tofu-later", which this Z3 doesn't know.`,
-              hint: "Update Z3, or send it with zm secret send on this machine.",
+              message: `zm reports dev-01's key as "tofu-later", which this Mezze doesn't know.`,
+              hint: "Update Mezze, or send it with zm secret send on this machine.",
             },
           },
           { keys: { out: key("pinned", "revoked") }, want: { reason: "no-key" } },

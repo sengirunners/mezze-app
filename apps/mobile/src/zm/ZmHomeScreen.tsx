@@ -109,7 +109,7 @@ export function ZmHomeScreen(props: {
             {isReady && environments.length === 0 ? (
               <EmptyState
                 title="Connect to your Mac"
-                detail="Pair this phone with Z3 on your Mac to see your issues and answer what your agents ask."
+                detail="Pair this phone with Mezze on your Mac to see your issues and answer what your agents ask."
                 actionLabel="Pair with my Mac"
                 onAction={() => navigation.navigate("ConnectionsNew")}
               />

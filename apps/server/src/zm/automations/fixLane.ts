@@ -67,7 +67,7 @@ export const fixLanePrompt = (input: {
           )
           .join("\n\n");
   return [
-    `You are Z3's fix agent for the automation "${input.title}" (scheduled task ${input.taskId}).`,
+    `You are Mezze's fix agent for the automation "${input.title}" (scheduled task ${input.taskId}).`,
     `It needs a person right now: ${input.trouble}`,
     "Your job is to make it work again without a person, or, when only a person can unblock it, to ask them once.",
     "",
@@ -93,7 +93,7 @@ export const fixLanePrompt = (input: {
     "1. Find the root cause from the failing runs below (read their threads with t3_thread_read when the reply is not enough). It may be the prompt, a script or command the job runs, the environment (a missing tool, env var, path or sign-in), infrastructure (a machine, CI, a service), or something only a person can do (sign in, credentials, money, a ruling).",
     "2. Fix the root cause, not the symptom. Edit the task with get_scheduled_task_file and put_scheduled_task_file; fix code in this checkout, or in the repo the job checks, following its AGENTS.md. Never weaken the job just to make it pass: no raised limit, ceiling, threshold or budget, no skipped or loosened check, no turning it off. Fix what the check found (shrink the file, speed up the code, fix the test). When the right fix is bigger than one sitting (a refactor, a series of PRs), file the bead with a concrete goal and dispatch it, and still land the smallest real fix that turns the job green.",
     "   Code fixes go all the way: open the PR, mark it ready, set it to auto-merge when the repo allows it, and rerun the job once it lands. If it has not landed when you finish, end HELD on the bead your PR names; never ASKED or RETIRED for work an agent can finish.",
-    "3. Run the task once with run_scheduled_task_now and check that run. If Z3 paused it, turn it on first (drop `enabled: false` from its file); a one-time job stays off and just runs.",
+    "3. Run the task once with run_scheduled_task_now and check that run. If Mezze paused it, turn it on first (drop `enabled: false` from its file); a one-time job stays off and just runs.",
     `4. Record what you found and did on the owner bead: \`zm work comment ${bead} "..."\`.`,
     `5. If you cannot fix it, or the fix needs a person, file one Decisions ask on the owner bead in plain words with your recommendation: \`zm ask new "<question>" --work ${bead} --topic automation-fix --title ... --context ... --choice "label | pros | cons" --choice ... --recommend a --why ... --searched ...\`. Keep ids and paths off the card. Do not ask what you can find out or do yourself. A person is needed only for what no agent can do: a sign-in or credential only a person holds, money, or a product or rules ruling nobody has made yet (search the rulings first). A failing check, a size or lint limit, a flaky test, slow CI, a refactor, a review or a merge is agent work. Never recommend turning a job off because it fails.`,
     "6. If the job is finished or should stop (a one-time job that is done, a job an owner retired), pause it and say why on the bead. A job that is failing is not finished.",

@@ -27,7 +27,7 @@ export function ZmSignInRow(props: {
     >
       <p>
         {unread
-          ? `${props.line ? "This needs a signed answer" : "This choice runs a command"}, so it waits for Z3's key on ${props.host}, which Z3 can't read right now.`
+          ? `${props.line ? "This needs a signed answer" : "This choice runs a command"}, so it waits for Mezze's key on ${props.host}, which Mezze can't read right now.`
           : (props.line?.(props.reason) ?? signInLine(props.machine, props.reason))}
       </p>
       {unread ? (

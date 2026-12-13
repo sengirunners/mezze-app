@@ -69,6 +69,6 @@ const deskSnapshotCommand = Command.make("desk-snapshot", {
 
 /** `t3 zm …`: the fork's CLI commands, registered once in binCli.ts. */
 export const zmCommand = Command.make("zm").pipe(
-  Command.withDescription("Z3 fork commands."),
+  Command.withDescription("Mezze fork commands."),
   Command.withSubcommands([readinessCommand, deskSnapshotCommand]),
 );

@@ -58,7 +58,7 @@ describe("publishNotices", () => {
       projectsSaved: { restartNeeded: false, warning: "Empty list." },
     });
     expect(notices).toEqual([
-      "The projects file can't be read, so this server keeps automations in Z3 until it is fixed.",
+      "The projects file can't be read, so this server keeps automations in Mezze until it is fixed.",
       "Z3_AUTOMATION_PROJECTS is set on this server, so it wins over the list here; change it there and restart.",
       "Empty list.",
       "Z3_AUTOMATION_STORE is set on this server, so it wins over this choice; unset it and restart.",

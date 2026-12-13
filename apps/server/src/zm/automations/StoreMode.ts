@@ -39,7 +39,7 @@ export interface StoreSettings {
 export type FixedStoreSettings = Omit<StoreSettings, "projects">;
 
 export const PROJECTS_FILE_UNREADABLE =
-  "The zm automation projects file is unreadable; automations stay in Z3 until it is fixed.";
+  "The zm automation projects file is unreadable; automations stay in Mezze until it is fixed.";
 
 export const ZM_PROJECT_NOT_SLUG =
   "Z3_AUTOMATION_PROJECTS names zm projects by slug, such as `harbor`; the list is ignored until every name is one.";

@@ -95,7 +95,7 @@ export const makeLaneAsks = Effect.fn("zm.makeLaneAsks")(function* (options: Lan
   const decode = Schema.decodeUnknownEffect(Schema.fromJsonString(Store));
   const encode = Schema.encodeEffect(Schema.fromJsonString(Store));
   const fileError = (cause: { readonly message: string }) =>
-    new ZmError({ reason: "command_failed", message: `Z3's lane link file: ${cause.message}` });
+    new ZmError({ reason: "command_failed", message: `Mezze's lane link file: ${cause.message}` });
   let links: Store["asks"] = {};
 
   const load = Effect.fn("zm.laneAsks.load")(function* () {

@@ -38,7 +38,7 @@ export const isHandoffThread = (
   thread.delegatedFrom === undefined;
 
 export const handoffHintText = (usedTokens: number) =>
-  `Z3 hand-off: this thread's context was ${usedTokens.toLocaleString("en-US")} tokens at its last turn. If this turn reaches a milestone (a child bead closes or a PR merges), hand off before you stop: post one comment headed HANDOFF STATE on your work item (goal, done, open, next step, live children and PRs), then call t3_thread_transfer with action fork and seedText set to that comment. The new thread starts from it and this one settles. Otherwise carry on.`;
+  `Mezze hand-off: this thread's context was ${usedTokens.toLocaleString("en-US")} tokens at its last turn. If this turn reaches a milestone (a child bead closes or a PR merges), hand off before you stop: post one comment headed HANDOFF STATE on your work item (goal, done, open, next step, live children and PRs), then call t3_thread_transfer with action fork and seedText set to that comment. The new thread starts from it and this one settles. Otherwise carry on.`;
 
 /**
  * Adds the hand-off hint to a turn's server note when the thread may hand off and its context

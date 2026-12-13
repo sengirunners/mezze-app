@@ -1,7 +1,7 @@
 # Cloud runs
 
 `cloud_run_launch`, `cloud_run_status`, `cloud_run_diff`, `cloud_run_send`, `cloud_run_cancel` and `cloud_run_environments` are MCP
-tools that let an agent in a Z3 thread hand a task to an agent in a sandbox that is not this
+tools that let an agent in a Mezze thread hand a task to an agent in a sandbox that is not this
 machine, steer it with one more message, then read the result back
 (code: [`apps/server/src/zm/cloudRuns/`](../../apps/server/src/zm/cloudRuns/), bead zm-eakh.16.48).
 Automations and delegated agents reach them the same way. For one command on a leased box, use
@@ -56,7 +56,7 @@ can conflict with what they changed since, and the task's page on chatgpt.com al
 
 ## Sending a follow-up
 
-A person, an agent or an automation can send one more message to a Claude cloud session Z3
+A person, an agent or an automation can send one more message to a Claude cloud session Mezze
 started: the `cloud_run_send` tool, `zm.cloudRunSend` and `CloudRuns.send(runId, message)` (one
 service method behind both). A run the ledger does not know is refused; so is a target whose
 adapter has no `send` (optional on the contract) and an empty message. It goes as the login the run

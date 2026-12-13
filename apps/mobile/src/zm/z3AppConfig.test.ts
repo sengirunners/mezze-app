@@ -13,7 +13,7 @@ async function loadConfig(variant: string) {
   return (await import("../../app.config.ts")).default;
 }
 
-describe("Z3 app config", () => {
+describe("Mezze app config", () => {
   it.each([
     ["development", "run.sengi.mezze.dev", "Mezze Dev", "mezze-dev"],
     ["preview", "run.sengi.mezze.preview", "Mezze Preview", "mezze-preview"],

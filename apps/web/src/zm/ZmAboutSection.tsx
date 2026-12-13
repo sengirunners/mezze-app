@@ -121,8 +121,8 @@ export function ZmAboutSection() {
         }
       />
       <SettingsRow
-        title="Update Z3 automatically"
-        description="Checks for a newer Z3 every few hours and builds it in the background. Z3 asks before it restarts."
+        title="Update Mezze automatically"
+        description="Checks for a newer Mezze every few hours and builds it in the background. Mezze asks before it restarts."
         control={
           <Switch
             checked={state.auto}
@@ -133,7 +133,7 @@ export function ZmAboutSection() {
                 "Could not change automatic updates",
               )
             }
-            aria-label="Update Z3 automatically"
+            aria-label="Update Mezze automatically"
           />
         }
       />

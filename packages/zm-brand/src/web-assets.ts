@@ -28,7 +28,7 @@ export const Z3_WEB_ASSETS: Readonly<Record<string, () => Buffer | string>> = {
   "decisions.webmanifest": () =>
     JSON.stringify({
       id: "/decisions",
-      name: "Z3 Decisions",
+      name: "Mezze Decisions",
       short_name: "Decisions",
       start_url: "/decisions",
       scope: "/",

@@ -61,7 +61,7 @@ export const installZ3LoginItem = Effect.fn("z3.loginItem.install")(function* ()
   yield* ipc.handle(get(platform));
   yield* ipc.handle(set(platform));
   yield* applyDefaultOnce(platform).pipe(
-    Effect.catch((error) => Effect.logWarning("Could not set Z3 to open at login", error)),
+    Effect.catch((error) => Effect.logWarning("Could not set Mezze to open at login", error)),
     Effect.forkDetach,
   );
 });

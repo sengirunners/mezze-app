@@ -363,7 +363,7 @@ export const makeClosingQuestions = Effect.fn("zm.makeClosingQuestions")(functio
   const fileError = (cause: { readonly message: string }) =>
     new ZmError({
       reason: "command_failed",
-      message: `Z3's closing question file: ${cause.message}`,
+      message: `Mezze's closing question file: ${cause.message}`,
     });
 
   const fresh = (): Effect.Effect<Store> =>
@@ -549,7 +549,7 @@ export const makeClosingQuestions = Effect.fn("zm.makeClosingQuestions")(functio
       });
       yield* show(
         { threadId, runId },
-        `Z3 could not check whether this turn ended on a question for you (${line(outcome.failure.message)}). The thread stays in your list until it can.`,
+        `Mezze could not check whether this turn ended on a question for you (${line(outcome.failure.message)}). The thread stays in your list until it can.`,
       );
     } else {
       const { waits, question, since, same } = outcome.success;
@@ -572,7 +572,7 @@ export const makeClosingQuestions = Effect.fn("zm.makeClosingQuestions")(functio
       if (same !== undefined) {
         yield* show(
           { threadId, runId },
-          `This turn still waits on what this thread's Decision card asked, so Z3 filed no new card: "${same.question}".`,
+          `This turn still waits on what this thread's Decision card asked, so Mezze filed no new card: "${same.question}".`,
         );
       }
     }
@@ -812,7 +812,7 @@ export const makeClosingQuestions = Effect.fn("zm.makeClosingQuestions")(functio
     const quoted = draft.question ? `: "${draft.question}"` : "";
     yield* show(
       draft,
-      `You answered the question this turn ended on in the thread, so Z3 withdrew its Decision card${quoted}.`,
+      `You answered the question this turn ended on in the thread, so Mezze withdrew its Decision card${quoted}.`,
     );
   });
 
@@ -872,8 +872,8 @@ export const makeClosingQuestions = Effect.fn("zm.makeClosingQuestions")(functio
         return yield* show(
           draft,
           open
-            ? `Nobody filed the question this turn ended on, so Z3 drafted a Decision card for it: ${text}.`
-            : `Z3's Decision card for the question this turn ended on was filed after all and is already closed: ${text}.`,
+            ? `Nobody filed the question this turn ended on, so Mezze drafted a Decision card for it: ${text}.`
+            : `Mezze's Decision card for the question this turn ended on was filed after all and is already closed: ${text}.`,
         );
       }
       if (result.kind === "agent" || result.kind === "covered") {
@@ -883,18 +883,18 @@ export const makeClosingQuestions = Effect.fn("zm.makeClosingQuestions")(functio
             ? " It is written on the work item as an AGENT DECISION."
             : result.recorded === "no_item"
               ? ""
-              : ` Z3 could not write it on the work item as an AGENT DECISION (${result.recorded}).`;
+              : ` Mezze could not write it on the work item as an AGENT DECISION (${result.recorded}).`;
         if (result.kind === "covered") {
           return yield* show(
             draft,
-            `Z3 filed no Decision card for the question this turn ended on: already asked as ${result.id}, not filed again.${where}`,
+            `Mezze filed no Decision card for the question this turn ended on: already asked as ${result.id}, not filed again.${where}`,
           );
         }
         return yield* show(
           draft,
           result.stale
-            ? `Z3 filed no Decision card for the question this turn ended on, because it is already settled: ${result.reason}${where}`
-            : `Z3 filed no Decision card: this is the agent's call, not an owner's (${result.reason}). Its own choice was "${result.leaned}".${where} The agent does not act on it by itself: tell it in the thread to go on, or to do otherwise.`,
+            ? `Mezze filed no Decision card for the question this turn ended on, because it is already settled: ${result.reason}${where}`
+            : `Mezze filed no Decision card: this is the agent's call, not an owner's (${result.reason}). Its own choice was "${result.leaned}".${where} The agent does not act on it by itself: tell it in the thread to go on, or to do otherwise.`,
         );
       }
       if (result.kind === "hold") {
@@ -909,7 +909,7 @@ export const makeClosingQuestions = Effect.fn("zm.makeClosingQuestions")(functio
         if (draft.holdReason === result.why) return;
         return yield* show(
           draft,
-          `Z3 is holding the question this turn ended on, with no Decision card yet: it could not yet tell whether only an owner can answer it (${result.reason}). It looks again later; answer it in the thread if it matters: ${cardText(card, draft.question)}.`,
+          `Mezze is holding the question this turn ended on, with no Decision card yet: it could not yet tell whether only an owner can answer it (${result.reason}). It looks again later; answer it in the thread if it matters: ${cardText(card, draft.question)}.`,
         );
       }
       if (result.kind !== "filed") return yield* setDraft(key, undefined);
@@ -921,7 +921,7 @@ export const makeClosingQuestions = Effect.fn("zm.makeClosingQuestions")(functio
       yield* noteCard(draft.threadId, { id: made.id, question: card?.question ?? draft.question });
       return yield* show(
         draft,
-        `Nobody filed the question this turn ended on, so Z3 drafted a Decision card for it: ${cardText(card, draft.question)}.${made.note ? ` zm: ${line(made.note)}` : ""}`,
+        `Nobody filed the question this turn ended on, so Mezze drafted a Decision card for it: ${cardText(card, draft.question)}.${made.note ? ` zm: ${line(made.note)}` : ""}`,
       );
     }
     if (outcome.failure.reason === "no_project") {
@@ -929,7 +929,7 @@ export const makeClosingQuestions = Effect.fn("zm.makeClosingQuestions")(functio
       yield* setDraft(key, undefined);
       return yield* show(
         draft,
-        `Z3 could not file a Decision card: ${line(outcome.failure.message)} Answer the question this turn ended on in the thread: ${cardText(card, draft.question)}.`,
+        `Mezze could not file a Decision card: ${line(outcome.failure.message)} Answer the question this turn ended on in the thread: ${cardText(card, draft.question)}.`,
       );
     }
     const attempts = (draft.attempts ?? 0) + 1;
@@ -949,7 +949,7 @@ export const makeClosingQuestions = Effect.fn("zm.makeClosingQuestions")(functio
     // The row shows one line: the reason leads so it is not cut off.
     yield* show(
       draft,
-      `Z3 could not file its Decision card (${refusal}). ${slow ? "Z3 tries again every few hours; answer it in the thread if it is urgent." : "Z3 tries again shortly."} Draft for the question this turn ended on: ${cardText(card, draft.question)}.`,
+      `Mezze could not file its Decision card (${refusal}). ${slow ? "Mezze tries again every few hours; answer it in the thread if it is urgent." : "Mezze tries again shortly."} Draft for the question this turn ended on: ${cardText(card, draft.question)}.`,
     );
   });
 
@@ -962,8 +962,8 @@ export const makeClosingQuestions = Effect.fn("zm.makeClosingQuestions")(functio
       ([key, draft]) => {
         const quoted = draft.question ? `: "${draft.question}"` : "";
         const message = draft.ask
-          ? `zm is not installed, so Z3 can no longer follow the Decision card for the question this turn ended on${quoted}.`
-          : `zm is not installed, so Z3 could not file a Decision card for the question this turn ended on${quoted}. Answer it in the thread if it still matters.`;
+          ? `zm is not installed, so Mezze can no longer follow the Decision card for the question this turn ended on${quoted}.`
+          : `zm is not installed, so Mezze could not file a Decision card for the question this turn ended on${quoted}. Answer it in the thread if it still matters.`;
         return setDraft(key, undefined).pipe(
           Effect.andThen(show(draft, message)),
           Effect.ignoreCause({ log: true }),

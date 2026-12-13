@@ -128,7 +128,7 @@ describe("fleet", () => {
     ]);
   });
 
-  it("offers Z3 only where a t3 block is set, through a project this machine may ask in", () => {
+  it("offers Mezze only where a t3 block is set, through a project this machine may ask in", () => {
     const { machines } = fleet(
       input({
         peers: ["dev-01", "dev-03", "dev-04", "dev-05", "dev-06", "dev-07", "dev-08"].map(

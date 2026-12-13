@@ -72,7 +72,7 @@ export function ZmSecretForm(props: {
       {view === undefined ? (
         <p className="text-muted-foreground text-xs">
           {props.keysError
-            ? `Z3 couldn't read ${target.machine}'s key: ${props.keysError}`
+            ? `Mezze couldn't read ${target.machine}'s key: ${props.keysError}`
             : `Reading ${target.machine}'s key…`}
         </p>
       ) : view.kind === "ready" ? (
@@ -106,11 +106,11 @@ export function ZmSecretForm(props: {
       {props.plainRoute ? (
         <div role="alert" className="flex flex-col gap-1 text-sm">
           <p>
-            Z3 reaches {sealer} over an unencrypted connection, so the secret would cross the
+            Mezze reaches {sealer} over an unencrypted connection, so the secret would cross the
             network before zm seals it.
           </p>
           <p className="text-muted-foreground text-xs">
-            Send it from Z3 on {sealer} itself, or connect to {sealer} over https.
+            Send it from Mezze on {sealer} itself, or connect to {sealer} over https.
           </p>
         </div>
       ) : null}

@@ -150,9 +150,9 @@ export function ZmGitHubSignIn(props: {
       <p className="flex items-center gap-2 px-1 text-muted-foreground text-xs">
         <Check className="size-3.5 text-success" />
         Signed in with GitHub as {state.github}.
-        {state.key ? " Z3 now answers as this account." : null}
+        {state.key ? " Mezze now answers as this account." : null}
         {state.keyless
-          ? ` zm on ${state.keyless} can't take Z3's key yet, so a choice that runs something is answered on your phone.`
+          ? ` zm on ${state.keyless} can't take Mezze's key yet, so a choice that runs something is answered on your phone.`
           : null}
         {props.suggestion && props.suggestion.toLowerCase() !== state.github.toLowerCase()
           ? ` This Mac's GitHub is ${props.suggestion}, so this is a different account.`

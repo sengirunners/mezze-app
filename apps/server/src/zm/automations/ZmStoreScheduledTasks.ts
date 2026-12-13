@@ -384,7 +384,7 @@ export const wrapWith = <E, R, E2, R2>(
   options: { readonly loop: boolean },
 ) => Layer.effectContext(build(records, options)).pipe(Layer.provide(inner), Layer.provide(claim));
 
-const NOT_ZM_MODE = "Automations are kept in Z3 here (Z3_AUTOMATION_STORE is not zm).";
+const NOT_ZM_MODE = "Automations are kept in Mezze here (Z3_AUTOMATION_STORE is not zm).";
 
 /** `zm.automationRecords`: how this home's tasks stand against its records. */
 export const recordState = Effect.fn("zm.automations.recordState")(function* () {

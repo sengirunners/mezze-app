@@ -113,10 +113,10 @@ export function ZmAutomationsRouteScreen({
       <ZmPlainError
         sentence={
           failure === null
-            ? "Z3 couldn't load this Mac's scheduled tasks."
+            ? "Mezze couldn't load this Mac's scheduled tasks."
             : failure.kind === "plain"
               ? failure.sentence
-              : "This Mac isn't running Z3, so it has no automations list."
+              : "This Mac isn't running Mezze, so it has no automations list."
         }
         detail={failure?.kind === "plain" ? failure.detail : tasksError}
         actionLabel="Try again"
@@ -134,7 +134,7 @@ export function ZmAutomationsRouteScreen({
       <EmptyState
         variant="plain"
         title="No automations yet"
-        detail="Start one from Z3 on your Mac, in Automations."
+        detail="Start one from Mezze on your Mac, in Automations."
       />
     );
   } else {

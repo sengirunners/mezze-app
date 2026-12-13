@@ -1403,7 +1403,7 @@ it.effect(
 );
 
 it.effect(
-  "the way out in Z3: keep local and take zm each end a conflict, send to zm, a secret applies",
+  "the way out in Mezze: keep local and take zm each end a conflict, send to zm, a secret applies",
   () =>
     Effect.gen(function* () {
       yield* seedTwo;

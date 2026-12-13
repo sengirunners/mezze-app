@@ -61,7 +61,7 @@ export function ZmPhoneDecisions(props: { environmentId?: EnvironmentId; askId?:
             stablePage
           />
         ) : (
-          <ZmSurfaceStatus icon={Inbox} title="Connecting to Z3…" error={null} />
+          <ZmSurfaceStatus icon={Inbox} title="Connecting to Mezze…" error={null} />
         )}
       </div>
     </SidebarInset>

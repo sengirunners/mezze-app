@@ -132,8 +132,8 @@ export function secretKeyView(keys: ReadonlyArray<ZmSecretKey>, machine: string)
         kind: "refused",
         refusal: {
           reason: "refused",
-          message: `zm reports ${machine}'s key as "${key.pin}", which this Z3 doesn't know.`,
-          hint: "Update Z3, or send it with zm secret send on this machine.",
+          message: `zm reports ${machine}'s key as "${key.pin}", which this Mezze doesn't know.`,
+          hint: "Update Mezze, or send it with zm secret send on this machine.",
         },
       };
   }
@@ -152,7 +152,7 @@ export function secretRefusalLine(
       };
     case "key-changed":
       return {
-        line: `${machine}'s key changed since this machine last sent it a secret, so Z3 won't send to it.`,
+        line: `${machine}'s key changed since this machine last sent it a secret, so Mezze won't send to it.`,
         next: `On ${machine}, run zm secret keys and compare its fingerprint${refusal.fingerprint ? ` with ${refusal.fingerprint}` : ""}. If they match, run zm secret trust${refusal.fingerprint ? ` ${refusal.fingerprint}` : ""} here.`,
       };
     case "key-moved":
@@ -167,8 +167,8 @@ export function secretRefusalLine(
       };
     case "plain-route":
       return {
-        line: "The secret reached Z3 over an unencrypted network connection, so zm didn't seal or send it.",
-        next: "Send it from Z3 on this machine itself or over https. If that network isn't yours, change the secret first.",
+        line: "The secret reached Mezze over an unencrypted network connection, so zm didn't seal or send it.",
+        next: "Send it from Mezze on this machine itself or over https. If that network isn't yours, change the secret first.",
       };
     case "unavailable":
       return {
@@ -279,7 +279,7 @@ export type ZmRun = (
 ) => Effect.Effect<{ stdout: string; stderr: string; exitCode: number }, ZmError>;
 
 const unreadable = (what: string) =>
-  new ZmError({ reason: "unexpected_output", message: `zm printed ${what} Z3 cannot read.` });
+  new ZmError({ reason: "unexpected_output", message: `zm printed ${what} Mezze cannot read.` });
 
 // Go prints a nil list as null.
 const decodeKeys = Schema.decodeEffect(
@@ -391,7 +391,10 @@ export function secretHandoff(
     held = null;
     const result = await sendDrop(typed);
     if ("failure" in result) {
-      return { ok: false, problem: { message: `Z3 couldn't send the secret: ${result.failure}` } };
+      return {
+        ok: false,
+        problem: { message: `Mezze couldn't send the secret: ${result.failure}` },
+      };
     }
     if (result._tag === "refused") {
       const { line, next } = secretRefusalLine(result.refusal, machine);

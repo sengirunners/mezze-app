@@ -1,12 +1,11 @@
-# Z3 on the phone
+# Mezze on the phone
 
-Bead zm-eakh.7. The phone app is upstream's mobile app rebranded Mezze. It pairs with the Z3
-server on the Mac through T3's own pairing (Settings, Connections, QR) and talks only to that
-server. It never reaches zm: the server's zm brick does, as it does for the desktop.
+Pair the phone with the Mezze server on your Mac using the QR code in **Settings → Connections**.
+The phone talks to that server, which connects to the local `zm` daemon.
 
 ## Without the app: Decisions as a web page
 
-Until the native app is installed, the phone uses `/decisions` on the Mac's Z3 server, the same
+Until the native app is installed, the phone uses `/decisions` on the Mac's Mezze server, the same
 Decisions list as the desktop panel. Settings, Connections, Decisions on your phone shows a QR once
 Network access and Tailscale HTTPS are on (iOS adds home-screen apps only from HTTPS). The QR is
 `https://<mac>.ts.net/decisions#token=…` with a one-time pairing token, so the scan pairs the
@@ -19,7 +18,7 @@ installs "Decisions" opening there. Pull-request asks link to zm's approvals pag
 
 `applyZ3MobileConfig` (`packages/zm-brand/src/mobile.ts`) rewrites upstream's Expo config with
 the build's identity: its product name (with Dev or Preview), its app id as the bundle id and
-Android package (with `.dev` or `.preview`), its scheme (with `-dev` or `-preview`), and the Z3
+Android package (with `.dev` or `.preview`), its scheme (with `-dev` or `-preview`), and the Mezze
 icon. It drops what needs another App ID, an App Group or a T3-owned service: widgets, the iOS
 share extension, associated domains, Sign in with Apple and T3's OTA update channel. Upstream's
 Personal Team builds already run without them.
@@ -36,8 +35,7 @@ installed app's values. Without them the new build installs beside the old app, 
 until deleted; the new one starts unpaired. `node packages/zm-brand/src/mobile-id.ts <variant>`
 prints the id and scheme a build will get.
 
-Upstream's hard-coded "T3" strings inside the app (the home wordmark, settings copy) stay, as on
-the desktop (ZM-SEAMS.md, Branding).
+The mobile build applies the same Mezze name and wordmark as the desktop. See ZM-SEAMS.md, Branding.
 
 ## Home tab
 
@@ -68,11 +66,12 @@ automations stay on the Mac.
 Needs you reads `zm.decisions`, `zm.owner` and `zm.sessions` from every connected server and
 merges the lists into one, as the desktop's Decisions does (`mergeDecisions` in
 `packages/zm-client/src/merge.ts`). The phone has no Mac of its own, so its base is the connected
-Z3 with the lowest environment id; a Mac that cannot be read (or whose zm is behind) is one row with
+Mezze server with the lowest environment id; a Mac that cannot be read (or whose zm is behind) is one row with
 Try again, and its last list stays. It shows only open asks that are the reader's (no `owner:` label, or one of the reader's zm names), one
-card per distinct question, and answers through `zm.choose` as the Mac's zm identity, the owner
-path the desktop uses ([approver.md](approver.md)). The phone never runs the GitHub sign-in: when
-the Mac is not yet an owner it says so in one sentence and sends the person to Z3 on the Mac. A
+card per decision unless asks are explicitly joined and compatible. Matching wording alone
+keeps two separate cards. The phone answers the selected ID through `zm.choose` using the
+[desktop owner identity](approver.md). The phone never runs the GitHub sign-in: when
+the Mac is not yet an owner it says so in one sentence and sends the person to Mezze on the Mac. A
 server that answers zm RPCs with anything but a `ZmError` is upstream T3 Code and is left out.
 
 Chat is the desktop's Team chat list (`zm.mail`) laid out like Messages, from the same model
@@ -94,13 +93,14 @@ with the app active, and your newest message there shows Sent, or Read once they
 ## Push
 
 T3's own push goes through T3 Connect's relay with T3's APNs keys, which cannot reach another
-bundle id. Z3 uses Expo's push service instead, so no Apple credential lives on the Mac: Expo
+bundle id. Mezze uses Expo's push service instead, so no Apple credential lives on the Mac: Expo
 holds the APNs key for the EAS project.
 
 - The phone sends its Expo push token with `zm.pushRegister` (operate scope) once notifications
-  are allowed. The server keeps tokens in `<Z3 home>/zm/push.json` (0600).
-- While any phone is registered, one watcher per Z3 home looks at the reader's asks every 30
+  are allowed. The server keeps tokens in `<Mezze home>/zm/push.json` (0600).
+- While any phone is registered, one watcher per Mezze home looks at the reader's asks every 30
   seconds and sends one notification per new card, or one summary for more than three at once.
+  Partial reads keep previously seen IDs so a recovered connection does not replay notifications.
   The same look reads Team chat mail to the person and to everyone (`zm mail --to`) and notifies
   each new message a teammate sends them (titled with the sender's name, or "bea to you and
   vida" in a group, unless they already read it), each that @-mentions them (a comment's @-mention arrives as mail to them on the item, or a

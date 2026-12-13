@@ -128,7 +128,7 @@ export const laneIssueBody = (
   [
     input.detail.trim(),
     "",
-    `Filed from a Z3 recording${topic.trim() ? ` in the thread "${topic.trim()}"` : ""}. What was said:`,
+    `Filed from a Mezze recording${topic.trim() ? ` in the thread "${topic.trim()}"` : ""}. What was said:`,
     ...input.said
       .trim()
       .split("\n")
@@ -182,12 +182,12 @@ export function laneCard(suggestion: ZmLaneSuggestion) {
     question: "Start this now?",
     context: `Heard while you recorded: ${plainWords(context, 1_000)}`,
     choices: [
-      "Start it | Z3 files it as a work item and hands it to the farm",
+      "Start it | Mezze files it as a work item and hands it to the farm",
       "Not now | Nothing is filed",
     ],
     recommend: LANE_START_CHOICE,
     why: "You asked for this out loud. Nothing is filed or started until someone picks.",
-    searched: "Z3 checked it against what this recording already suggested.",
+    searched: "Mezze checked it against what this recording already suggested.",
   };
 }
 

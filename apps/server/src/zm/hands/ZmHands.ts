@@ -123,7 +123,7 @@ export const makeHandStarter = (deps: HandDeps) => {
     if (own) return { project: own, note: undefined };
     return {
       project: latest,
-      note: `No Z3 project here belongs to zm project ${slug}, so this thread runs in ${latest.title} (${latest.root}), the most recently used.`,
+      note: `No Mezze project here belongs to zm project ${slug}, so this thread runs in ${latest.title} (${latest.root}), the most recently used.`,
     };
   });
 
@@ -149,7 +149,9 @@ export const makeHandStarter = (deps: HandDeps) => {
         const existing = yield* deps.thread(threadId);
         if (existing === "live") return { threadId, started: false } satisfies ZmAskHandStart;
         if (existing === "deleted") {
-          return yield* failed("You deleted this ask's agent thread, so Z3 won't start it again.");
+          return yield* failed(
+            "You deleted this ask's agent thread, so Mezze won't start it again.",
+          );
         }
         const modelSelection = yield* deps.model(hand.agent);
         if (modelSelection === undefined) {
@@ -157,7 +159,7 @@ export const makeHandStarter = (deps: HandDeps) => {
         }
         const picked = yield* pickProject(input.project);
         if (picked === undefined) {
-          return yield* failed("Add a project to Z3, then press Start my agent.");
+          return yield* failed("Add a project to Mezze, then press Start my agent.");
         }
         const title = ask.card?.title?.trim() || ask.card?.question.trim() || `zm ask ${ask.id}`;
         yield* deps.launch({
@@ -318,7 +320,7 @@ export const make = Effect.fn("zm.hands.make")(function* () {
       Effect.catch((error) =>
         Predicate.isTagged(error.cause, "ProjectionStoreThreadNotFoundError")
           ? Effect.succeed(false)
-          : Effect.fail(failed(`Could not read Z3's agent threads: ${error.message}`)),
+          : Effect.fail(failed(`Could not read Mezze's agent threads: ${error.message}`)),
       ),
     );
   return { start, threads: makeHandThreads(exists) };

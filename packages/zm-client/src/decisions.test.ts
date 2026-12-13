@@ -282,7 +282,7 @@ describe("cards zm's judge could not check", () => {
     expect(uncheckedLine(ask)).toBeUndefined();
   });
 
-  it("releases with Z3's signed answer, or asks to sign in", () => {
+  it("releases with Mezze's signed answer, or asks to sign in", () => {
     expect(releaseRoute(held, "proj", active)).toEqual({
       kind: "decide",
       input: {
@@ -507,7 +507,7 @@ describe("replyReach", () => {
       "elsewhere",
       "ended",
       true,
-      /Everyone .*ended on dev-02, so only Z3 there/,
+      /Everyone .*ended on dev-02, so only Mezze there/,
     ],
     [
       "owners, zm itself",
@@ -821,7 +821,7 @@ describe("answerRoute", () => {
   const active: ZmApproverStatus = { state: "active", bindings: [binding] };
   const answer = { project: "gamma", decision: "a" };
 
-  it("signs every choice with Z3's active key at the ask's authority", () => {
+  it("signs every choice with Mezze's active key at the ask's authority", () => {
     expect(answerRoute(runAsk, { ...answer, text: "go", as: "contact" }, active)).toEqual({
       kind: "decide",
       input: {
@@ -875,7 +875,11 @@ describe("answerRoute", () => {
   it.each([
     ["a request for more context", runAsk, { ...answer, decision: "needs_context", text: "who?" }],
     ["a pull request's ask", { ...runAsk, subject: { repo: "o/r", pr: 3 } }, answer],
-    ["an ask at an authority Z3's key isn't bound at", { ...runAsk, receipt_key: "zm:b2" }, answer],
+    [
+      "an ask at an authority Mezze's key isn't bound at",
+      { ...runAsk, receipt_key: "zm:b2" },
+      answer,
+    ],
   ])("keeps %s on the owner path", (_name, entry, input) => {
     expect(answerRoute(entry, input, active)).toMatchObject({ kind: "choose" });
   });
@@ -939,7 +943,7 @@ describe("answerRoute", () => {
       "This choice runs a command on build-box. Sign in with GitHub to approve it, or answer on your phone.",
     );
     expect(signInLine(undefined, "ended")).toMatch(
-      /^This choice takes a signed answer\. Z3's key here was ended/,
+      /^This choice takes a signed answer\. Mezze's key here was ended/,
     );
   });
 });
@@ -1230,7 +1234,10 @@ describe("settledRefusal", () => {
       undefined,
     ],
     [
-      { message: "Z3 can't reach zm on dev-05 right now. Try again in a minute.", action: "retry" },
+      {
+        message: "Mezze can't reach zm on dev-05 right now. Try again in a minute.",
+        action: "retry",
+      },
       undefined,
     ],
     [{ message: "Only an owner of this project can decide this.", action: "sign-in" }, undefined],

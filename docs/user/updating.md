@@ -1,10 +1,13 @@
 # Updating the Mezze app
 
-**In this build, nothing updates the app from T3 Tools' release feed, which is off.** Update a build
-from source with `git pull` and a rebuild; the [README](../../README.md#updates) describes the
-interim updater a packaged macOS build has. This page describes the update flow, release channels and
-update button as the app implements them; they apply once a release channel exists (there is none
-yet), and the provider and registry parts below apply today.
+To update Mezze, [check out a release tag and rebuild](../../README.md#updates).
+Keep your data directory and finish active agent work before restarting.
+The app and the `zm` daemon have independent release histories.
+
+## Upstream reference
+
+The release channels, installers and update buttons below describe upstream T3 Code.
+Mezze does not use T3 Tools’ binary or mobile update feeds.
 
 The app you use and the server running your agents can be on different machines.
 When a server is behind your web or desktop app, the update button at the bottom

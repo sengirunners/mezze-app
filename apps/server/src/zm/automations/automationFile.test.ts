@@ -1047,7 +1047,7 @@ describe("zm records", () => {
   );
 
   it.effect(
-    "the hash and patch follow intent, not Z3's pause, a thread binding or a DST re-save",
+    "the hash and patch follow intent, not Mezze's pause, a thread binding or a DST re-save",
     () =>
       withServices(
         Effect.gen(function* () {

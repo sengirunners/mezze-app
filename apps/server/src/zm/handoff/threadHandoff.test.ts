@@ -103,7 +103,7 @@ it.each([
 
 it("hints an agent-started thread above the threshold, after the turn's other note", () => {
   const text = hint({ usedTokens: 250_000, note: "Note: restarted." });
-  expect(text.startsWith("Note: restarted.\n\nZ3 hand-off: ")).toBe(true);
+  expect(text.startsWith("Note: restarted.\n\nMezze hand-off: ")).toBe(true);
   expect(text).toContain("250,000 tokens");
   expect(text).toContain("seedText");
 });

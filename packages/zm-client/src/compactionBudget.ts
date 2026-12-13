@@ -12,7 +12,7 @@ export const zmAutoCompactWindowPattern = (upstream: RegExp): RegExp =>
   new RegExp(`^(?:off|${upstream.source.replace(/^\^/, "").replace(/\$$/, "")})$`);
 
 export const ZM_AUTO_COMPACT_WINDOW_DESCRIPTION =
-  "Compact after 100,000 to 1,000,000 tokens. Empty uses Z3's budget of 300,000 unless your own environment or Claude settings set a window; off leaves it to Claude.";
+  "Compact after 100,000 to 1,000,000 tokens. Empty uses Mezze's budget of 300,000 unless your own environment or Claude settings set a window; off leaves it to Claude.";
 
 /** What the instance's stored value asks for. */
 export type ZmCompactionSetting =
@@ -94,6 +94,6 @@ export const ZM_COMPACTION_SUPPORT: Readonly<Record<string, ZmCompactionSupport>
   zm: {
     supported: false,
     reason:
-      "The zm daemon starts the agent with its own environment; a zm session's request carries none Z3 could set.",
+      "The zm daemon starts the agent with its own environment; a zm session's request carries none Mezze could set.",
   },
 };

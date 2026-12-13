@@ -10,7 +10,7 @@ import type { HqTransport } from "./hqWire";
  */
 
 const unavailable = () =>
-  Promise.reject(new Error("HQ moves are not connected to this Z3 yet (Potluck S11a)."));
+  Promise.reject(new Error("HQ moves are not connected to this Mezze yet (Potluck S11a)."));
 
 const UNWIRED: HqTransport = {
   status: unavailable,

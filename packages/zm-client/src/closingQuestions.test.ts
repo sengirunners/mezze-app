@@ -524,7 +524,7 @@ describe("closing questions", () => {
       yield* later(DELAY);
       yield* closing.tick();
       assert.strictEqual(state.filed.length, 0);
-      assert.match(state.shown.at(-1)!, /^Z3 could not file its Decision card \(card judge: /);
+      assert.match(state.shown.at(-1)!, /^Mezze could not file its Decision card \(card judge: /);
       assert.include(state.shown.at(-1), CARD.question);
       // The retry waits its backoff, reads zm's reasons, and reuses the item it filed.
       yield* closing.tick();
@@ -901,7 +901,7 @@ describe("closing questions: the owner judge", () => {
       ]) {
         const { state, closing } = yield* due(setup);
         assert.strictEqual(state.filed.length, 0);
-        assert.match(state.shown.at(-1)!, /^Z3 is holding the question/);
+        assert.match(state.shown.at(-1)!, /^Mezze is holding the question/);
         assert.isTrue(closing.holds(thread("run-1")));
         state.owner = OWNER_ONLY;
         state.failOwner = false;
@@ -1003,7 +1003,7 @@ describe("closing questions: the owner judge", () => {
         yield* closing.tick();
         // The free text is not a hold kind, so the judge failing is new and shown once.
         assert.strictEqual(state.judged.length, 1);
-        assert.match(state.shown.at(-1)!, /^Z3 is holding the question/);
+        assert.match(state.shown.at(-1)!, /^Mezze is holding the question/);
         assert.deepStrictEqual(state.withdrawn, []);
       }).pipe(Effect.provide(NodeServices.layer)),
   );

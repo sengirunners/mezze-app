@@ -244,7 +244,7 @@ export const handleEmail = async (
     body,
   });
   // Throwing marks the delivery failed in Cloudflare's logs; FORWARD_TO keeps a copy regardless.
-  if (!response.ok) throw new Error(`Z3 answered ${response.status} for ${message.to}`);
+  if (!response.ok) throw new Error(`Mezze answered ${response.status} for ${message.to}`);
 };
 
 /** @public Cloudflare runs the worker from its default export. */

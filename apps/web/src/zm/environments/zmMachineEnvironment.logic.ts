@@ -95,12 +95,12 @@ export const ZM_Z3_ENABLE_COMMAND = "zm t3 enable";
 
 export const ZM_Z3_STATUS: Record<ZmZ3State["kind"], string> = {
   offline: "Offline",
-  "not-enabled": `Z3 not enabled. Run ${ZM_Z3_ENABLE_COMMAND} on that machine`,
-  "no-access": "Only a project owner or admin can set up Z3 here",
+  "not-enabled": `Mezze not enabled. Run ${ZM_Z3_ENABLE_COMMAND} on that machine`,
+  "no-access": "Only a project owner or admin can set up Mezze here",
   connected: "Saved here",
   saved: "Saved here, not connected",
-  start: "Z3 not running",
-  connect: "Z3 running, not saved here",
+  start: "Mezze not running",
+  connect: "Mezze running, not saved here",
   "re-pair": "Saved here, not connected",
 };
 

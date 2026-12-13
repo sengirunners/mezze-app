@@ -93,7 +93,7 @@ describe("worm workflow", () => {
     expect(output.text).toContain(`Folder: ${worm.walk}`);
   });
 
-  it("records a diatribe in Worm too, with no audio from Z3", async () => {
+  it("records a diatribe in Worm too, with no audio from Mezze", async () => {
     const worm = fakeWorm();
     const run = await startWalk(worm.cli, options("diatribe"), () => {});
     run.stop({ audio: null });

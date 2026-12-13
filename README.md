@@ -10,8 +10,9 @@ It is one client of [Mezze](https://github.com/sengirunners/mezze), the agent an
 agent sessions, work items, mail and decisions behind a local daemon. This app shows them and lets you
 answer. It is not the only possible client; anything that speaks Mezze's protocol can be one.
 
-Status: **v0, build from source.** There are no signed builds, installers or app-store listings yet,
-and the app is not on any package manager. Interfaces and settings may change in any release.
+**This is a source release.** [Build the app](#run-it-from-source) or read the
+[user guide](./docs/user/README.md). The repository does not distribute signed installers
+or app-store builds. Interfaces and settings may change between releases.
 
 ## What it does
 
@@ -82,7 +83,8 @@ vp run dist:desktop:dmg       # an unsigned macOS disk image in release/ (dist:d
 ```
 
 macOS and Linux are the platforms we run. The Windows targets come from upstream and we do not test
-them. The phone app is built with Expo from `apps/mobile`; see [its README](./apps/mobile/README.md).
+them. Build the phone app with Expo using the [mobile README](./apps/mobile/README.md).
+You can also [open Decisions in your phone browser](./docs/zm/mobile.md#without-the-app-decisions-as-a-web-page).
 An unsigned build may need your operating system's "open anyway" step, and macOS passkeys in the
 browser panel need a signed build.
 
@@ -105,10 +107,14 @@ on that machine first (its README says how). Then:
 
 ## Updates
 
-Nothing updates this app for you from T3 Tools. A packaged macOS build has an interim updater that
+For a published version, choose a tag on the [releases page](https://github.com/sengirunners/mezze-app/releases).
+In a clean checkout, run `git fetch --tags origin`, then `git switch --detach <tag>` with that
+tag. Run `vp i` and repeat the [build steps](#run-it-from-source). Keep your data directory.
+
+A packaged macOS build has an optional updater that
 clones a repository you name as `repository` in `config.json` in its `updater` folder (the app never
 writes that file, and no repository is set by default), builds the newest commit on that repository's
-`main` branch and swaps it in when you confirm, rolling back a build that does not start. Anywhere else, update with `git pull` and a rebuild.
+`main` branch and swaps it in when you confirm, rolling back a build that does not start. This follows the branch and may include changes made after the latest tag.
 
 ## Where state lives
 

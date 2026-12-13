@@ -29,7 +29,7 @@ describe("askArgs", () => {
   it.each([
     ["owner", { owner: "bea" }, "--owner", "bea"],
     // zm resolves `me` only on --to; --owner looks it up as a name and refuses it.
-    ["Z3's own card for whoever started the thread", forMe(base), "--to", "me"],
+    ["Mezze's own card for whoever started the thread", forMe(base), "--to", "me"],
     ["an owner-only closing card for every owner", forOwners(base), "--to", "owners"],
     [
       "background",

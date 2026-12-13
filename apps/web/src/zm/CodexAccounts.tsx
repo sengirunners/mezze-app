@@ -100,7 +100,7 @@ export function CodexAccountsSection(props: {
         ))}
       </ul>
       <p className="px-2 pt-1 text-muted-foreground text-xs">
-        New Codex sessions Z3 starts use the selected login. Running sessions keep theirs.
+        New Codex sessions Mezze starts use the selected login. Running sessions keep theirs.
       </p>
     </div>
   );

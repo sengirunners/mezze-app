@@ -1,8 +1,6 @@
 # Automations
 
-Bead zm-eakh.16. Plan: the automations and compute plan in the private ops repo.
-
-A Z3 automation is an upstream scheduled task plus brick rows keyed by its id
+A Mezze automation is an upstream scheduled task plus brick rows keyed by its id
 (`apps/server/src/zm/automations/`). Upstream's scheduler stays the only thing that fires it.
 `scheduled_tasks` is the store of the task, unless the server keeps definitions as zm records
 (below), where it is the copy that fires.
@@ -46,7 +44,7 @@ that project is listed.
   one seam): upstream's tag becomes a wrapper whose upsert, enable, delete, thread delete and
   thread move write the record first, then apply it here. The brick's own writers come from the
   same layer (`ZmDefinitionStore.ts`, `ZmLocalTaskState.ts`) so none reaches the wrapper.
-- **Holds.** Z3's own pause leaves the record on and sets `hold = auto` on the link row; a person's
+- **Holds.** Mezze's own pause leaves the record on and sets `hold = auto` on the link row; a person's
   enable, a repair, a fix lane's "fixed" or an approved resume (`resume_rev`) ends it, back to the
   record's `enabled`. A save's `enabled` counts only when it differs from the task's, so a paused
   task saved as shown stays paused.
@@ -109,7 +107,7 @@ that project is listed.
   on the owner bead as an AGENT DECISION. It is skipped while a fix agent works on the task.
   Agents reach the same method through `repair_scheduled_task`.
 - Nothing sits in Needs you unattended (zm-eakh.16.35). A loop apart from the tick (`heal`, every
-  30 seconds) gives a task in trouble (a failure, Z3's pause, a one-time job that failed, a policy
+  30 seconds) gives a task in trouble (a failure, Mezze's pause, a one-time job that failed, a policy
   block while on) a fix agent: a Claude Opus thread at full access, in a worktree when the project
   is a repo, with the file, the failing runs and the owner bead (`fixLane.ts`). It finds the root
   cause (prompt, script, environment, infrastructure), fixes it, reruns the task once, records it
@@ -122,13 +120,13 @@ that project is listed.
 - The agent is started by a flip to failing, not by the trouble lasting (zm-eakh.16.36): one per
   flip (where the streak of failures began), keyed on that flip's first error line with numbers
   masked. When it ends without fixing the job, the same failure flips again later, three agents
-  already started that day, or none can start here, Z3 files one ask itself, recommending turning
+  already started that day, or none can start here, Mezze files one ask itself, recommending turning
   the job off; an answered ask starts an agent that reads the answer, past those limits. A job
   labelled `advisory` (it blocks no merge) gets the ask "make it a signal, or pause it" instead.
 - `signal: <bead>` marks a job whose red is its report (a canary, a watchdog): a failure is
   commented on that bead once per flip, never paused, and gets no agent or ask while the bead is
   open. Once the bead closes, a red is trouble again. A fix agent sets it and answers `REPORTING`.
-- `HELD: <bead>` says an open bead someone works on already owns the cause: Z3 leaves the job to
+- `HELD: <bead>` says an open bead someone works on already owns the cause: Mezze leaves the job to
   it, checking the bead every 5 minutes, and once it closes a job still failing gets an agent.
 - `digest: {every: <N> runs}` (up to 50; `1 run` is every run) or `{every: <N>d}` asks for a job
   digest. A loop apart from the tick (a slow Sonnet call never holds runs from settling) checks
@@ -147,7 +145,7 @@ that project is listed.
   apart from the tick, at most five runs a minute and only runs from the last day. No answer is
   `held`, never retried and never counted. Ten `noop`s in a row, whatever fires the job, file one
   comment with an agent's brief on the owner bead and one ask: stop the repeat wakes, or mark the
-  job `noop: expected`, which silences the ask. Z3 never pauses or repairs a job for it; the next
+  job `noop: expected`, which silences the ask. Mezze never pauses or repairs a job for it; the next
   `acted` run re-arms the ask. Rows show "found nothing ×N" from three, and
   `get_scheduled_task_file` returns each run's `outcome` and `noopStreak`.
 - Skip-while-running needs a check inside upstream's `runTask` before it marks the task running,
@@ -278,11 +276,11 @@ server reads back to the same task. Clients edit it through `zm.automationFile*`
 - `settings: {<key>: {type, value, options?, help?}}` are a job's own values (zm-eakh.16.52.3):
   `type` is `string`, `number`, `boolean` or `enum` (with its `options`), checked as zm checks
   them (at most 50 keys of letters, digits, `_`, `.`, `-`; the `{key: value}` map at most 3,500
-  bytes as Go's JSON writes it). A type Z3 does not know is kept whole. In `zm` mode they are the
+  bytes as Go's JSON writes it). A type Mezze does not know is kept whole. In `zm` mode they are the
   record's top-level `settings`, never in `fields`, and a save sends only the changed ones as a
   merge patch. An `action: run` firing hands its script the map, keys sorted, as one last
   argument `--settings-json=<json>` after `run.args`: one argv element of `zm target acquire`,
-  which Z3 spawns without a shell. A job with no settings gets no extra argument. The run row
+  which Mezze spawns without a shell. A job with no settings gets no extra argument. The run row
   keeps the map it handed over (`settings`), so a later edit does not rewrite history.
 - `desk: <slug>` (lowercase letters, digits and dashes, at most 48, as zm takes it) puts the job
   on one desk, a group that may span homes and owners in the zm project; the list groups by it.
@@ -375,7 +373,7 @@ A keyed task can't name `thread`, and only agent tasks take a key.
 prompt edit. `{{scope.repos}}` in the prompt becomes those repos, `owner/a, owner/b`, on scheduled
 and webhook runs alike, never inside text copied from the request. In a filter's `in` list (its
 only place in a filter) it stands for the same repos, compared ignoring case (for a `[]` path, any
-element). Z3 asks zm at most once a minute per project. Without a scope
+element). Mezze asks zm at most once a minute per project. Without a scope
 or a list (zm down, or a zm too old for `-P`), the prompt says the list is unavailable and the
 filter fails closed: the delivery log shows `scope repos unavailable` or `repo not in scope`.
 

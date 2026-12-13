@@ -251,7 +251,7 @@ function CommentComposer(props: {
   if (!allowed) {
     return (
       <Text textRole="footnote" className="px-2 text-foreground-muted">
-        This phone can read issues but not comment. Pair it again from Z3 on your Mac to comment.
+        This phone can read issues but not comment. Pair it again from Mezze on your Mac to comment.
       </Text>
     );
   }
@@ -297,7 +297,7 @@ function CommentComposer(props: {
       </View>
       {failure ? (
         <ZmPlainError
-          sentence="Your comment wasn't sent. Z3 can't reach zm right now."
+          sentence="Your comment wasn't sent. Mezze can't reach zm right now."
           detail={failure.detail}
           actionLabel="Dismiss"
           onAction={() => setFailure(null)}

@@ -1,12 +1,9 @@
 # Thread hand-off
 
-Bead zm-eakh.16.59, built to its AGENT DECISION of 2026-11-19 (engineering defaults an owner may
-reverse). User guide: [docs/user/long-chats.md](../user/long-chats.md#agent-threads-hand-off-at-milestones).
+Read the [thread hand-off guide](../user/long-chats.md#agent-threads-hand-off-at-milestones).
 
-Why: in one week on an owner's machine, 49 Opus or Fable sessions that mostly waited and re-read
-held 24.9 percent of all Claude tokens. Compaction ([compaction-budget.md](compaction-budget.md))
-keeps such a session alive but still re-reads its summary and tail every turn. A hand-off resets
-that to the work item's state.
+A long-running thread re-reads its summary and recent messages on every turn, even after
+[compaction](compaction-budget.md). A hand-off lets the next agent start from the work item's state.
 
 ## How it works
 
@@ -31,7 +28,7 @@ that to the work item's state.
 
 ## Not covered
 
-- zm sessions: the zm daemon starts them outside Z3's threads, so neither the hint nor the tool
+- zm sessions: the zm daemon starts them outside Mezze's threads, so neither the hint nor the tool
   reaches them.
 - A scheduled task that keeps delivering to one thread still delivers to the old thread after a
   hand-off.

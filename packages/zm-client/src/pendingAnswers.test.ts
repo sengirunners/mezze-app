@@ -46,7 +46,7 @@ function controlledCommit() {
 const ask = (id: string, hash = "v1") => ({ id, status: "open", created: "", card_sha256: hash });
 const list = (...ids: string[]) => ids.map((id) => ({ kind: "ask", ask: ask(id) }));
 
-const UNREACHABLE: ZmProblem = { message: "Z3 can't reach zm right now.", action: "retry" };
+const UNREACHABLE: ZmProblem = { message: "Mezze can't reach zm right now.", action: "retry" };
 
 function setup(
   readBeforeCommit: () => Promise<ReadonlyArray<ZmDecision>> = async () => list("a", "b"),

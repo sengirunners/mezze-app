@@ -35,7 +35,7 @@ it("rebrands only bundle text that maps to rebranded workspace source", () => {
 
   expect(rebrandDesktopBundles(root)).toEqual(["apps/server/dist/bin.mjs"]);
   expect(NodeFS.readFileSync(NodePath.join(dist, "bin.mjs"), "utf8").split("\n")).toEqual([
-    'const a = "Z3 Code server";',
+    'const a = "Mezze server";',
     'const b = "T3 vendored";',
     'const c = "T3 Code originator";',
     'const d = "unmapped T3";',

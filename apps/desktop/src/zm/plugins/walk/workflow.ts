@@ -16,7 +16,7 @@ export const walkPlugin: DesktopPlugin = {
   status: () => ({ ready: true }),
   start: async (options) => {
     const { dir, ask, maxBytes } = decodeWalkOptions(options);
-    if (!isWalkDir(dir)) throw new Error("Z3 didn't make that walk.");
+    if (!isWalkDir(dir)) throw new Error("Mezze didn't make that walk.");
     const { files, skipped } = collectOutput(
       dir,
       { transcript: true, screenshots: true, video: false },

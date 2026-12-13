@@ -20,9 +20,9 @@ export function zmFailure(failure: unknown): ZmFailure {
   if (!error) return { kind: "not-z3" };
   const detail = typeof error.message === "string" ? error.message : null;
   if (error.reason === "not_installed") {
-    return { kind: "plain", sentence: "Z3 on your Mac can't find zm.", detail };
+    return { kind: "plain", sentence: "Mezze on your Mac can't find zm.", detail };
   }
-  return { kind: "plain", sentence: "Z3 couldn't reach zm just now.", detail };
+  return { kind: "plain", sentence: "Mezze couldn't reach zm just now.", detail };
 }
 
 /**
@@ -38,7 +38,7 @@ export function zmAnswerFailure(failure: unknown, host = "zm"): ZmProblem {
         ? failure.message
         : undefined;
   return {
-    message: `Z3 can't reach ${host} right now. Try again in a minute.`,
+    message: `Mezze can't reach ${host} right now. Try again in a minute.`,
     action: "retry",
     ...(detail ? { detail } : {}),
   };

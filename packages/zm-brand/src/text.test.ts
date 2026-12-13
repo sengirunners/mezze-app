@@ -5,9 +5,9 @@ import { isBrandedFile, rebrandText } from "./text.ts";
 
 describe("rebrandText", () => {
   it.each([
-    ["T3 Code (Beta)", "Z3 Code (Beta)"],
-    ["Open T3 to refresh", "Open Z3 to refresh"],
-    ["the T3 server's home", "the Z3 server's home"],
+    ["T3 Code (Beta)", "Mezze (Beta)"],
+    ["Open T3 to refresh", "Open Mezze to refresh"],
+    ["the T3 server's home", "the Mezze server's home"],
     [
       "Sign in to your T3 account to set up T3 Connect.",
       "Sign in to your T3 account to set up T3 Connect.",
@@ -19,12 +19,10 @@ describe("rebrandText", () => {
     expect(rebrandText(input)).toBe(expected);
   });
 
-  it("swaps the wordmark's T for a Z and keeps the 3 and the length", () => {
-    const t3 =
-      "M33.4509 93V47.56H15.5309V37H64.3309V47.56H46.4109V93H33.4509ZM86.7253 93.96C82.832";
-    const z3 = rebrandText(t3);
-    expect(z3).toMatch(/^M15\.53 37H64\.33V48L32\.5 82H64\.33V93H15\.53V82L47\.36 48H15\.53Z +M86/);
-    expect(z3).toHaveLength(t3.length);
+  it("replaces the complete two-letter icon with the Mezze mark", () => {
+    const path =
+      "M33.4509 93V47.56H15.5309V37H64.3309V47.56H46.4109V93H33.4509ZM86.7253 93.96C82.832 93.96 92.0586 93.96 86.7253 93.96Z";
+    expect(rebrandText(`d="${path}"`)).toMatch(/^d="M29 93V37H44[^M]+Z"$/);
   });
 });
 
@@ -54,9 +52,9 @@ describe("rebrandSource", () => {
     expect(rebrandSource(code, "View.tsx")).toBe(
       [
         "// T3 stays in comments",
-        "const T3 = { label: 'Z3 Code' };",
+        "const T3 = { label: 'Mezze' };",
         "const pattern = /T3 server/;",
-        'export const View = () => <div aria-label="Z3" title={`About Z3 ${T3.label}`}>Welcome to Z3 Code</div>;',
+        'export const View = () => <div aria-label="Mezze" title={`About Mezze ${T3.label}`}>Welcome to Mezze</div>;',
       ].join("\n"),
     );
   });

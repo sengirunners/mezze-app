@@ -36,13 +36,14 @@ export function hasText(code: string, filename: string, pattern: RegExp): boolea
 }
 
 /**
- * Rebrands the string, template and JSX text of one module, keeping every offset. Returns null
+ * Rebrands the string, template and JSX text of one module. Returns null
  * when nothing changed or the module does not parse. `keepAt` vetoes a node by its start offset.
  */
 export function rebrandSource(
   code: string,
   filename: string,
   keepAt?: (offset: number) => boolean,
+  onEdit?: (start: number, end: number, replacement: string) => void,
 ): string | null {
   if (!mayHaveT3Text(code)) return null;
   const parsed = parseSync(filename, code);
@@ -54,13 +55,15 @@ export function rebrandSource(
   let cursor = 0;
   for (const node of nodes) {
     const text = code.slice(node.start, node.end);
-    const next = rebrandText(text);
-    if (next === text || keepAt?.(node.start)) continue;
+    if (!mayHaveT3Text(text) || keepAt?.(node.start)) continue;
+    const next = rebrandText(text, (start, end, replacement) =>
+      onEdit?.(node.start + start, node.start + end, replacement),
+    );
+    if (next === text) continue;
     out += code.slice(cursor, node.start) + next;
     cursor = node.end;
   }
   if (cursor === 0) return null;
   out += code.slice(cursor);
-  if (out.length !== code.length) throw new Error(`z3-brand changed the length of ${filename}`);
   return out;
 }

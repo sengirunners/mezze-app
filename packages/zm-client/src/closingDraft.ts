@@ -111,7 +111,7 @@ export const closingTopic = (ref: { readonly threadId: string; readonly runId: s
     .digest("hex")
     .slice(0, 32)}`;
 
-const SEARCHED = "Z3 read the agent's thread: the message it ended on and what followed it.";
+const SEARCHED = "Mezze read the agent's thread: the message it ended on and what followed it.";
 
 /**
  * The card for a drafted question, or undefined when the draft does not make one (too few

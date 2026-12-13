@@ -147,7 +147,7 @@ export const list = Effect.fn("zm.cloudRuns.claudeEnvironmentList.list")(functio
       // A frame without ids may be a loading screen worded differently: it must hold still twice.
       if (picker.kind === "unreadable" && Option.isNone(yield* awaitChange)) {
         return yield* stopped(
-          "Claude Code's environment picker is not laid out the way Z3 reads it.",
+          "Claude Code's environment picker is not laid out the way Mezze reads it.",
         );
       }
       if (isTrustPrompt(screen.text())) return yield* trusting();

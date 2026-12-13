@@ -100,7 +100,7 @@ const BANNERS: Readonly<Record<string, BannerStyle>> = {
       `<rect width="${W}" height="${H}" fill="#f4ecd8"/><g opacity=".28">${candles}</g>` +
         `<g fill="#1b1b1b"><rect y="3" width="${W}" height="1.2"/><rect y="5.5" width="${W}" height=".5"/><rect y="${H - 13}" width="${W}" height=".5"/></g>` +
         `<rect y="${H - 12}" width="${W}" height="12" fill="#1b1b1b"/>` +
-        `<text x="6" y="${H - 3.5}" fill="#f2c14e" font-family="Menlo, ui-monospace, monospace" font-size="7" letter-spacing=".6">Z3 ▲4.20 · MERGE ▲0.69 · TOKENS ▼1.11 · TESTS ▲99.9 · REGULATION ▼0.00</text>`,
+        `<text x="6" y="${H - 3.5}" fill="#f2c14e" font-family="Menlo, ui-monospace, monospace" font-size="7" letter-spacing=".6">Mezze ▲4.20 · MERGE ▲0.69 · TOKENS ▼1.11 · TESTS ▲99.9 · REGULATION ▼0.00</text>`,
     ),
     title: {
       fontFamily: 'Didot, "Bodoni 72", "Bodoni MT", Georgia, serif',

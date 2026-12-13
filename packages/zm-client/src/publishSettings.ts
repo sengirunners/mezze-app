@@ -7,7 +7,7 @@ import type {
 } from "./automations.ts";
 
 export const STORE_MODE_LABEL: Readonly<Record<AutomationStoreMode, string>> = {
-  z3: "Z3, on this machine",
+  z3: "Mezze, on this machine",
   zm: "zm records",
 };
 
@@ -43,7 +43,7 @@ export const publishNotices = (input: {
   const notices: string[] = [];
   if (plan.fileUnreadable) {
     notices.push(
-      "The projects file can't be read, so this server keeps automations in Z3 until it is fixed.",
+      "The projects file can't be read, so this server keeps automations in Mezze until it is fixed.",
     );
   }
   if (plan.envWins) {

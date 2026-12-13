@@ -297,7 +297,7 @@ export const makePush = Effect.fn("zm.makePush")(function* (options: {
   const decode = Schema.decodeUnknownEffect(Schema.fromJsonString(PushStore));
   const encode = Schema.encodeEffect(Schema.fromJsonString(PushStore));
   const fileError = (cause: { readonly message: string }) =>
-    new ZmError({ reason: "command_failed", message: `Z3's push file: ${cause.message}` });
+    new ZmError({ reason: "command_failed", message: `Mezze's push file: ${cause.message}` });
 
   const load = Effect.fn("zm.push.load")(function* () {
     if (!(yield* fs.exists(path))) return EMPTY;

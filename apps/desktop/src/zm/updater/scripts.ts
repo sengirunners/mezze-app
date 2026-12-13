@@ -336,7 +336,7 @@ trap on_signal HUP INT TERM
 i=0
 while kill -0 "$PID" 2>/dev/null; do
   i=$((i + 1))
-  if [ "$i" -gt 1200 ]; then report "failed $COMMIT: Z3 did not quit"; exit 1; fi
+  if [ "$i" -gt 1200 ]; then report "failed $COMMIT: Mezze did not quit"; exit 1; fi
   sleep 0.1
 done
 if [ ! -d "$DIR/staged" ]; then end "failed $COMMIT: no staged build" 1; fi

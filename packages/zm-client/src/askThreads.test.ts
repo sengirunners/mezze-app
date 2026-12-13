@@ -90,29 +90,31 @@ describe("makeAskThreads", () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.effect("knows the thread of a card Z3 linked after its answer is sent, across a restart", () =>
-    Effect.gen(function* () {
-      yield* TestClock.setTime(START);
-      const home = tempHome();
-      const { state, options } = world();
-      // Filed through Z3 itself: its asking session is no thread's agent.
-      const card = open("ask-1", "mac/z3server");
-      state.asks = [card];
-      const first = yield* makeAskThreads(options(home));
-      yield* first.link("ask-1", "thread-1");
-      state.asks = [answered(card, "2026-11-05T00:01:00.000Z")];
-      yield* first.tick();
-      assert.strictEqual(state.sent.length, 1);
-      assert.isUndefined(first.threadOf("ask-1"));
+  it.effect(
+    "knows the thread of a card Mezze linked after its answer is sent, across a restart",
+    () =>
+      Effect.gen(function* () {
+        yield* TestClock.setTime(START);
+        const home = tempHome();
+        const { state, options } = world();
+        // Filed through Z3 itself: its asking session is no thread's agent.
+        const card = open("ask-1", "mac/z3server");
+        state.asks = [card];
+        const first = yield* makeAskThreads(options(home));
+        yield* first.link("ask-1", "thread-1");
+        state.asks = [answered(card, "2026-11-05T00:01:00.000Z")];
+        yield* first.tick();
+        assert.strictEqual(state.sent.length, 1);
+        assert.isUndefined(first.threadOf("ask-1"));
 
-      const restarted = yield* makeAskThreads(options(home));
-      assert.strictEqual(yield* restarted.threadOfAsk(state.asks[0]!), "thread-1");
-      // A partial listing cannot free the original return address for reassignment.
-      state.asks = [];
-      yield* restarted.tick();
-      yield* restarted.link(card.id, "thread-2").pipe(Effect.flip);
-      assert.strictEqual(yield* restarted.threadOfAsk(card), "thread-1");
-    }).pipe(Effect.provide(NodeServices.layer)),
+        const restarted = yield* makeAskThreads(options(home));
+        assert.strictEqual(yield* restarted.threadOfAsk(state.asks[0]!), "thread-1");
+        // A partial listing cannot free the original return address for reassignment.
+        state.asks = [];
+        yield* restarted.tick();
+        yield* restarted.link(card.id, "thread-2").pipe(Effect.flip);
+        assert.strictEqual(yield* restarted.threadOfAsk(card), "thread-1");
+      }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   it.effect("sends the answer of a linked card zm's list leaves out, read by its id", () =>

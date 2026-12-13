@@ -72,7 +72,7 @@ export function ZmDecidedCard(props: {
       .then((result) => {
         if (result._tag !== "Success") {
           setProblem({
-            message: `Z3 can't reach ${props.via.label} right now. Try again in a minute.`,
+            message: `Mezze can't reach ${props.via.label} right now. Try again in a minute.`,
             action: "retry",
           });
           return;

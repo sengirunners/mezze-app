@@ -1,8 +1,8 @@
 /**
- * The one place upstream's visible "T3" text becomes Z3. Web (Vite), mobile (Babel) and the
+ * The one place upstream's visible "T3" text becomes Mezze. Web (Vite), mobile (Babel) and the
  * packaged desktop and server bundles apply these rules to string literals, template text and
  * JSX text at build time, so upstream source stays untouched. Regex literals are never touched.
- * Every rule keeps the length, so source maps stay valid without rewriting them.
+ * Source transforms record each replacement so generated columns stay in sync.
  */
 
 /**
@@ -49,13 +49,11 @@ const KEPT_FILES: ReadonlyArray<string | RegExp> = [
 /** The repo paths in KEPT_FILES, which brand-drift checks still exist. */
 export const KEPT_FILE_PATHS = KEPT_FILES.filter((kept) => typeof kept === "string");
 
-/** The T of upstream's "T3" wordmark path, and a Z of the same weight padded to its length. */
+/** Both tiny wordmark slots use the same SVG viewport, cropped to x=15.53…109.93, y=37…93.96. */
 const T3_WORDMARK_T = "M33.4509 93V47.56H15.5309V37H64.3309V47.56H46.4109V93H33.4509Z";
-const Z3_WORDMARK_Z = "M15.53 37H64.33V48L32.5 82H64.33V93H15.53V82L47.36 48H15.53Z".padEnd(
-  T3_WORDMARK_T.length,
-);
-
-const T3_WORD = /\bT3\b/g;
+const MEZZE_MARK = "M29 93V37H44L63 67L82 37H97V93H84V57L67 84H59L42 57V93Z";
+const BRAND =
+  /M33\.4509 93V47\.56H15\.5309V37H64\.3309V47\.56H46\.4109V93H33\.4509ZM86\.7253 93\.96C[0-9. CHVMLZ,-]+?86\.7253 93\.96Z|\bT3(?: Code\b)?\b/g;
 
 /** Whether a source file's strings are rebranded. Paths may be absolute or repo-relative. */
 export function isBrandedFile(path: string): boolean {
@@ -69,13 +67,16 @@ export function isBrandedFile(path: string): boolean {
 export const mayHaveT3Text = (code: string): boolean =>
   code.includes("T3") || code.includes(T3_WORDMARK_T);
 
-export function rebrandText(text: string): string {
-  const marked = text.includes(T3_WORDMARK_T)
-    ? text.replaceAll(T3_WORDMARK_T, Z3_WORDMARK_Z)
-    : text;
-  if (!marked.includes("T3")) return marked;
-  return marked.replace(T3_WORD, (match, offset: number) => {
+export function rebrandText(
+  text: string,
+  onEdit?: (start: number, end: number, replacement: string) => void,
+): string {
+  if (!mayHaveT3Text(text)) return text;
+  return text.replace(BRAND, (match, offset: number) => {
     KEPT_T3_NAMES.lastIndex = offset;
-    return KEPT_T3_NAMES.test(marked) ? match : "Z3";
+    if (KEPT_T3_NAMES.test(text)) return match;
+    const replacement = match.startsWith("M") ? MEZZE_MARK : "Mezze";
+    onEdit?.(offset, offset + match.length, replacement);
+    return replacement;
   });
 }

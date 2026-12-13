@@ -54,7 +54,7 @@ const MULTIPART = [
   "--outer--",
 ].join("\r\n");
 
-describe("the Z3 email worker", () => {
+describe("the Mezze email worker", () => {
   it("reads the first plain text part through nested multiparts, skipping attachments", () => {
     expect(messageText(bytes(MULTIPART))).toBe("The deploy of café failed at step 3, see the log.");
   });
@@ -119,13 +119,13 @@ describe("the Z3 email worker", () => {
     expect(JSON.parse(body).text).toHaveLength(MAX_TEXT_CHARS);
   });
 
-  it("fails the delivery when Z3 refuses it", async () => {
+  it("fails the delivery when Mezze refuses it", async () => {
     await expect(
       handleEmail(
         message({ "Message-ID": "<a@example.com>" }, "\r\n\r\nhello"),
         { Z3_HOOK_URL: "https://hooks.example/x", Z3_HOOK_SECRET: "s" },
         (async () => new Response(null, { status: 401 })) as typeof fetch,
       ),
-    ).rejects.toThrow("Z3 answered 401");
+    ).rejects.toThrow("Mezze answered 401");
   });
 });

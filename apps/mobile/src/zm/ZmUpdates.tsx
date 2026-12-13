@@ -396,7 +396,7 @@ function ReplyBox(props: { readonly report: ZmTeamMail; readonly context: CardCo
         <ZmPlainError
           sentence={
             failure.detail === undefined
-              ? "Your reply wasn't sent. Z3 can't reach zm right now."
+              ? "Your reply wasn't sent. Mezze can't reach zm right now."
               : sendRefusal(failure.detail)
           }
           detail={failure.detail}

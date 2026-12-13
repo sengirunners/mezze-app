@@ -16,7 +16,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { zmEnvironmentEnsure } from "../state";
 import { ZM_Z3_ENABLE_COMMAND, type ZmZ3State, isZmZ3Action } from "./zmMachineEnvironment.logic";
 
-const LABEL = { start: "Start Z3 here", connect: "Connect", "re-pair": "Re-pair" } as const;
+const LABEL = { start: "Start Mezze here", connect: "Connect", "re-pair": "Re-pair" } as const;
 
 /**
  * Start Z3 here (no Z3 running), Connect (running, not saved here) or Re-pair (saved, not
@@ -51,7 +51,7 @@ export function ZmZ3ConnectButton(props: {
     if (ensured._tag === "Failure") {
       setBusy(false);
       if (!isAtomCommandInterrupted(ensured)) {
-        fail(`Could not start Z3 on ${machine}`, String(squashAtomCommandFailure(ensured)));
+        fail(`Could not start Mezze on ${machine}`, String(squashAtomCommandFailure(ensured)));
       }
       return;
     }
@@ -86,7 +86,7 @@ export function ZmZ3ConnectButton(props: {
         : `Tried ${environment.urls.join(", ")}.`;
     const why = lastError instanceof Error ? ` ${lastError.message}` : "";
     fail(
-      `${environment.started ? "Started Z3 on" : "Z3 runs on"} ${machine}, not reachable from this device`,
+      `${environment.started ? "Started Mezze on" : "Mezze runs on"} ${machine}, not reachable from this device`,
       `${tried}${why} Nothing was saved.`,
     );
   };
@@ -105,7 +105,7 @@ function ZmZ3EnableCopy(props: { machine: string; size: "xs" | "sm" }) {
     <Button
       size={props.size}
       variant="outline"
-      aria-label={`Copy the command that enables Z3, to run on ${props.machine}`}
+      aria-label={`Copy the command that enables Mezze, to run on ${props.machine}`}
       onClick={() => copyToClipboard(ZM_Z3_ENABLE_COMMAND, undefined)}
     >
       {isCopied ? "Copied" : "Copy command"}

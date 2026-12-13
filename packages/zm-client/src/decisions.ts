@@ -116,7 +116,7 @@ export function replyReach(
   const ended =
     machine === undefined
       ? "the agent that posted has ended"
-      : `the agent that posted ended on ${machine}, so only Z3 there can resume it`;
+      : `the agent that posted ended on ${machine}, so only Mezze there can resume it`;
   if (report.to === "owners") {
     const reader =
       sender === "live" || sender === "resumable"
@@ -590,7 +590,7 @@ export function releaseKeyLine(
 ): string {
   const signs = "Releasing a card sends a signed answer.";
   if (onPhone) {
-    return `${signs} Sign in with GitHub in Z3 on the Mac to release it here, or release it on zm's Decisions page.`;
+    return `${signs} Sign in with GitHub in Mezze on the Mac to release it here, or release it on zm's Decisions page.`;
   }
   return `${signs} ${keyGone(reason)}Sign in with GitHub to release it here, or release it on your phone.`;
 }
@@ -760,9 +760,9 @@ export function settledRefusal(problem: ZmProblem): string | undefined {
 
 const keyGone = (reason: SignInReason) =>
   reason === "ended"
-    ? "Z3's key here was ended, most likely by a newer sign-in on another machine. "
+    ? "Mezze's key here was ended, most likely by a newer sign-in on another machine. "
     : reason === "missing"
-      ? "This project's zm no longer knows Z3's key. "
+      ? "This project's zm no longer knows Mezze's key. "
       : "";
 
 /** The row shown in place of a choice Z3 can't sign yet: why, and to sign in. */
@@ -777,7 +777,7 @@ export function signInLine(
     ? `This choice runs a command on ${machine}.`
     : "This choice takes a signed answer.";
   if (onPhone) {
-    return `${runs} Sign in with GitHub in Z3 on the Mac to approve it here, or answer on zm's Decisions page.`;
+    return `${runs} Sign in with GitHub in Mezze on the Mac to approve it here, or answer on zm's Decisions page.`;
   }
   return `${runs} ${keyGone(reason)}Sign in with GitHub to approve it, or answer on your phone.`;
 }
@@ -797,7 +797,7 @@ export function signedProblem(detail: string): ZmProblem {
     };
   }
   return {
-    message: "zm didn't take Z3's signed answer. Try again, or answer on your phone.",
+    message: "zm didn't take Mezze's signed answer. Try again, or answer on your phone.",
     action: "retry",
     detail,
   };
@@ -1338,7 +1338,7 @@ export function refreshNotices(input: {
 
 /** The code warning every sign-in sheet carries: a code shown anywhere else is phishing. */
 export const SIGN_IN_CODE_WARNING =
-  "Only enter a code shown in this sheet. A code sent to you any other way is not from Z3.";
+  "Only enter a code shown in this sheet. A code sent to you any other way is not from Mezze.";
 
 /**
  * What the account chip says: `label` on the chip, `line` in its sheet, `alarm` when the person
@@ -1363,23 +1363,23 @@ export function accountLines(
   if (needsNewer && (chip.kind === "signed-out" || chip.kind === "linked")) {
     return {
       label: "Needs newer zm",
-      line: `zm on ${needsNewer} is too old to take Z3's key. Update zm there; until then, answer cards that run something on your phone.`,
+      line: `zm on ${needsNewer} is too old to take Mezze's key. Update zm there; until then, answer cards that run something on your phone.`,
       alarm: false,
     };
   }
   switch (chip.kind) {
     case "reading":
-      return { label: "Checking sign-in…", line: "Reading Z3's key.", alarm: false };
+      return { label: "Checking sign-in…", line: "Reading Mezze's key.", alarm: false };
     case "unread":
       return {
         label: "Can't read sign-in",
-        line: "Z3 can't read its key right now, so cards that run something wait.",
+        line: "Mezze can't read its key right now, so cards that run something wait.",
         alarm: false,
       };
     case "replaced":
       return {
         label: "Signed out",
-        line: `Signed out: another sign-in${chip.machine ? ` on ${chip.machine}` : ""}${chip.at ? ` ${formatAt(chip.at)}` : ""} replaced this key. If that wasn't you in Z3, something else signed in as ${at(chip.login)}. Sign in again here to take it back.`,
+        line: `Signed out: another sign-in${chip.machine ? ` on ${chip.machine}` : ""}${chip.at ? ` ${formatAt(chip.at)}` : ""} replaced this key. If that wasn't you in Mezze, something else signed in as ${at(chip.login)}. Sign in again here to take it back.`,
         alarm: true,
       };
     case "ended":
@@ -1387,8 +1387,8 @@ export function accountLines(
         label: "Signed out",
         line: `${
           chip.missing
-            ? "Signed out: this project's zm no longer knows Z3's key."
-            : "Signed out: Z3's key was ended at the project's zm."
+            ? "Signed out: this project's zm no longer knows Mezze's key."
+            : "Signed out: Mezze's key was ended at the project's zm."
         } ${options.canSignIn ? "Sign in again to answer here." : later}`,
         alarm: false,
       };
@@ -1398,26 +1398,26 @@ export function accountLines(
       return {
         label: chip.login ? `@${chip.login}` : "Signed in",
         line: !many
-          ? `Z3 answers your cards as ${at(chip.login)}${chip.machine ? ` from ${chip.machine}` : ""}. One click answers.`
+          ? `Mezze answers your cards as ${at(chip.login)}${chip.machine ? ` from ${chip.machine}` : ""}. One click answers.`
           : known
             ? `${chip.keys.length} keys answer as ${at(chip.login)}, from ${chip.keys.join(", ")}. You said they're all yours; a new one shows here again.`
-            : `${chip.keys.length} keys answer as ${at(chip.login)}, from ${chip.keys.join(", ")}. If one of them isn't a Z3 you signed in to, remove it at the project's zm.`,
+            : `${chip.keys.length} keys answer as ${at(chip.login)}, from ${chip.keys.join(", ")}. If one of them isn't a Mezze you signed in to, remove it at the project's zm.`,
         alarm: many && !known,
       };
     }
     case "linked":
       return {
         label: `@${chip.login}`,
-        line: `GitHub @${chip.login} is linked, but Z3 isn't signed in yet, so cards that run something wait. ${options.canSignIn ? "Sign in to answer them here." : later}`,
+        line: `GitHub @${chip.login} is linked, but Mezze isn't signed in yet, so cards that run something wait. ${options.canSignIn ? "Sign in to answer them here." : later}`,
         alarm: false,
       };
     case "signed-out":
       return options.canSignIn
         ? {
             label: "Sign in with GitHub",
-            line: "Sign in with GitHub so Z3 answers your cards as you, with one click.",
+            line: "Sign in with GitHub so Mezze answers your cards as you, with one click.",
             alarm: false,
           }
-        : { label: "Not signed in", line: `Z3 isn't signed in. ${later}`, alarm: false };
+        : { label: "Not signed in", line: `Mezze isn't signed in. ${later}`, alarm: false };
   }
 }

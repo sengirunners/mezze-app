@@ -4,18 +4,18 @@ import { bannedTermsIn } from "./copy.ts";
 import { zmAnswerFailure, zmFailure } from "./plainErrors.ts";
 
 describe("zmFailure", () => {
-  it("says Z3 only for failures the zm handler raised, and keeps zm's words for Details", () => {
+  it("says Mezze only for failures the zm handler raised, and keeps zm's words for Details", () => {
     const missing = { _tag: "ZmError", reason: "not_installed", message: "spawn zm ENOENT" };
     const down = { _tag: "ZmError", reason: "command_failed", message: "Error: socket closed" };
     expect(zmFailure(new Error("Unknown method zm.agents"))).toEqual({ kind: "not-z3" });
     expect(zmFailure(missing)).toEqual({
       kind: "plain",
-      sentence: "Z3 on your Mac can't find zm.",
+      sentence: "Mezze on your Mac can't find zm.",
       detail: "spawn zm ENOENT",
     });
     expect(zmFailure(down)).toEqual({
       kind: "plain",
-      sentence: "Z3 couldn't reach zm just now.",
+      sentence: "Mezze couldn't reach zm just now.",
       detail: "Error: socket closed",
     });
   });

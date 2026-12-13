@@ -15,13 +15,13 @@ cooling" its own way. Everything else takes one key.
 
 ## Options
 
-|                    | Library each consumer calls | Proxy Z3 writes                                   | CLIProxyAPI hub                                       |
+|                    | Library each consumer calls | Proxy Mezze writes                                | CLIProxyAPI hub                                       |
 | ------------------ | --------------------------- | ------------------------------------------------- | ----------------------------------------------------- |
 | Consumers change   | every one, per language     | none: `ANTHROPIC_BASE_URL` + a client key         | none: same                                            |
-| Raw keys live      | in every consumer's env     | Z3's secrets store                                | the hub's config only                                 |
-| Other machines     | copy keys there             | Z3 over the tailnet                               | hub over the tailnet                                  |
+| Raw keys live      | in every consumer's env     | Mezze's secrets store                             | the hub's config only                                 |
+| Other machines     | copy keys there             | Mezze over the tailnet                            | hub over the tailnet                                  |
 | Rotation, cooldown | re-implemented per consumer | ours to write and keep                            | `fill-first` or round-robin, cooldown on 429, retries |
-| Z3 UI              | new                         | new                                               | upstream already lists hub accounts (Usage > Limits)  |
+| Mezze UI           | new                         | new                                               | upstream already lists hub accounts (Usage > Limits)  |
 | Moving parts       | none                        | an HTTP proxy with SSE pass-through in the server | one Go binary as a service                            |
 
 A library is what exists today, three times over. A proxy makes every consumer work unchanged,
@@ -36,7 +36,7 @@ and a management API. Upstream T3 Code already connects to it as a usage source
 
 A proxy, so the consumer contract is fixed: `ANTHROPIC_BASE_URL` points at the pool and
 `ANTHROPIC_API_KEY` is a pool client key, revocable without touching a provider key. The owner
-chose Z3's own proxy in its server, with keys a person pastes into Settings (or imports from a
+chose Mezze's own proxy in its server, with keys a person pastes into Settings (or imports from a
 dotenv file on the server); a CLIProxyAPI hub stays possible later with no consumer change.
 
 **Usage policy.** cswap and Max subscriptions stay the default for every agent session and
@@ -69,7 +69,7 @@ picking and cooling), `envFile.ts` (dotenv import parsing), `proxyRoute.ts` (the
   response byte is sent. All keys cooling answers 429 with the earliest `retry-after`; all disabled
   or failed answers 503.
 
-- **Z3 Settings**: one key list per group: add, order (fill order), disable and remove keys, with
+- **Mezze Settings**: one key list per group: add, order (fill order), disable and remove keys, with
   each key's cooldown and last error. With a hub, the same list drives its management API.
 - **MCP**: agents read pool health and get the base URL plus a client key by `request_secret`
   reference, never a provider key.
@@ -78,9 +78,9 @@ picking and cooling), `envFile.ts` (dotenv import parsing), `proxyRoute.ts` (the
 - **Spend caps**: Anthropic's own workspace spend limits are the cap; the Settings list links to
   them.
 
-The first consumer is Z3's own one-shot calls (`apps/server/src/zm/claudeOneShot.ts`: the live-lane
-suggester and the question reviewers) run on the person's Claude login unless a group's "Use for
-Z3's one-shot calls" switch is on (off by default; `oneShotGroup` in `zm-key-groups.json`, one
+The first consumer is Mezze's own one-shot calls (`apps/server/src/zm/claudeOneShot.ts`: the live-lane
+suggester and the question reviewers) run on the person's Claude login unless a group's one-shot calls
+switch is on (off by default; `oneShotGroup` in `zm-key-groups.json`, one
 group at a time). Per call, when the switch is on and the group has a key that is enabled, not
 failed and not cooling, `claude -p` runs with `ANTHROPIC_BASE_URL` set to the pool's route and
 `ANTHROPIC_API_KEY` set to the group's client key. Claude Code ranks cloud-provider flags, then
