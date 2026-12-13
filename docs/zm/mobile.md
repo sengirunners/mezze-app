@@ -35,8 +35,7 @@ installed app's values. Without them the new build installs beside the old app, 
 until deleted; the new one starts unpaired. `node packages/zm-brand/src/mobile-id.ts <variant>`
 prints the id and scheme a build will get.
 
-Upstream's hard-coded "T3" strings inside the app (the home wordmark, settings copy) stay, as on
-the desktop (ZM-SEAMS.md, Branding).
+The mobile build applies the same Mezze name and wordmark as the desktop. See ZM-SEAMS.md, Branding.
 
 ## Home tab
 
